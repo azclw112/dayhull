@@ -1,0 +1,465 @@
+.home-inner:has(.fx) {
+  max-width: 820px;
+}
+.fx {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin-top: 24px;
+}
+.fx-label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 6px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.fx-label .lane-action {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+.fx-fits {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.fx-pin {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.fx-since {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px var(--line);
+}
+.fx-since-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 36px;
+  font-size: 14px;
+}
+.fx-since-at {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.fx-since-quiet {
+  color: var(--text-3);
+}
+.fx-since-item {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.fx-since-item:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fx-since-item.strong {
+  font-weight: 600;
+  color: var(--accent);
+}
+.fx-since-item.quiet {
+  color: var(--text-3);
+}
+.fx-since-runs {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.fx-since-runs .btn {
+  min-height: 32px;
+  font-size: 14px;
+}
+.fx-since-runs .btn:not(.plain) {
+  background: var(--fill);
+}
+.fx-flag,
+.fx-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.fx-flag {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+.fx-flag > span {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.fx-flag .btn {
+  min-height: 28px;
+  font-size: 13px;
+}
+.fx-stale {
+  background: color-mix(in srgb, var(--caution) 10%, var(--surface));
+  color: var(--text);
+}
+.fx-stale.quiet {
+  background: none;
+  padding: 2px 10px;
+  color: var(--text-3);
+}
+
+.fx-now {
+  padding: 14px 14px 12px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 0.5px var(--line),
+    var(--tile-shadow);
+}
+.fx-now.fresh {
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, var(--line)),
+    var(--tile-shadow);
+}
+.fx-now.empty {
+  box-shadow: 0 0 0 0.5px var(--line);
+}
+.fx-now .fx-label {
+  margin: 0 0 10px;
+}
+.fx-now-open {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 2px;
+  border-radius: 12px;
+  text-align: left;
+}
+.fx-now-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fx-now-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.fx-now-title {
+  font: 600 20px/1.25 var(--display);
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.fx-now-why {
+  max-width: 65ch;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.fx-now-summary {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.fx-now-summary b {
+  color: var(--late);
+  font-weight: 600;
+}
+.fx-now-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.fx-notnow {
+  position: relative;
+}
+.fx-notnow .quick-menu {
+  left: 0;
+  right: auto;
+}
+.fx-now-more.quick {
+  opacity: 1;
+  margin-left: auto;
+  padding-right: 0;
+}
+
+.fx-rows {
+  --rule-inset: 56px;
+}
+.row-place {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--fill-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.row-place.pinned {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--accent);
+}
+.row-card.placed .row-open.quiet {
+  position: relative;
+  padding-left: 22px;
+}
+.row-card.place-over > .row-card-inner {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+.fx-now.place-over {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+.fx-now.dragging {
+  opacity: 0.55;
+}
+.drag-dock.fx-dock-above {
+  top: calc(env(safe-area-inset-top) + 20px);
+  bottom: auto;
+}
+.fx .fx-stale {
+  overflow-wrap: anywhere;
+}
+.row-fact {
+  color: var(--text-3);
+}
+.row-read {
+  color: var(--text-3);
+  font-style: italic;
+}
+.row-read.fresh {
+  color: var(--accent);
+  font-style: normal;
+  font-weight: 500;
+}
+.row-warn {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--caution);
+}
+.fx-cut {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.rows > li.fx-cut,
+.rows > li.fx-cut + li,
+.rows > li.fx-more {
+  border-top: 0;
+}
+.fx-cut::before,
+.fx-cut::after {
+  content: "";
+  flex: 1;
+  height: 0;
+  border-top: 1px dashed var(--line);
+}
+.fx-more {
+  padding: 4px 14px 12px;
+}
+.fx-more .lane-more {
+  margin: 0;
+}
+.fx-quick .row-open {
+  align-items: center;
+}
+.fx-quick .btn {
+  flex: none;
+  min-height: 30px;
+  padding: 0 14px;
+  background: var(--fill);
+  font-size: 13.5px;
+}
+.fx-justin .rows {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--late) 40%, var(--line)),
+    var(--tile-shadow);
+}
+.fx-justin .lane-chip {
+  color: var(--late);
+}
+
+.fb-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px var(--line);
+}
+.fb-bar.running {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.fb-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 15px;
+}
+.fb-time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.fb-quiet,
+.fb-held {
+  color: var(--text-2);
+}
+.fb-held {
+  margin: 0;
+  font-size: 14px;
+}
+.fb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.fb-actions .btn {
+  min-height: 32px;
+  font-size: 14px;
+}
+.fb-actions .btn:not(.plain):not(.primary) {
+  background: var(--fill);
+}
+.fb-stop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.fb-stop-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.fb-stop-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 0.5px solid var(--line);
+  background: var(--bg);
+  font: inherit;
+  font-size: 16px;
+  color: var(--text);
+}
+.fb-peek {
+  margin: 4px 0 0;
+}
+.fb-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.fb-start > .btn:first-child {
+  background: var(--fill);
+}
+
+@media (max-width: 640px) {
+  .fx-since-runs {
+    margin-left: 0;
+  }
+}
+
+.fx-flight {
+  display: flex;
+  flex-direction: column;
+}
+.fx-fits.fx-over {
+  color: var(--caution);
+  font-weight: 600;
+}
+.fx-flight-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+}
+.fx-flight-group {
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+  box-shadow: inset 0 0 0 0.5px var(--line);
+  min-width: 0;
+}
+.fx-flight-head {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.fx-flight-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fx-flight-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 2px;
+  text-align: left;
+  border-radius: 8px;
+}
+.fx-flight-item:hover .fx-flight-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fx-flight-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.fx-flight-fact {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,35 @@
+{
+  "name": "dayhull",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/web.ts",
+    "test": "bun test",
+    "check": "tsc --noEmit",
+    "preview": "bun src/preview.ts",
+    "connect": "bun src/connect.ts",
+    "worker": "bun src/worker.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.13",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  },
+  "description": "One board for the decisions your agents need from you.",
+  "license": "MIT",
+  "engines": {
+    "bun": ">=1.3.13"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/azclw112/dayhull.git"
+  }
+}

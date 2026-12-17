@@ -1,0 +1,10 @@
+node_modules/
+.local/
+*.db*
+.env*
+.DS_Store
+preview.html
+*.sqlite*
+*.log
+.cache/
+__pycache__/

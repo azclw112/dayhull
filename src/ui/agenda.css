@@ -1,0 +1,57 @@
+.coming-note {
+  margin: 16px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--caution) 10%, var(--surface));
+  color: var(--text);
+}
+.coming-time {
+  flex: none;
+  width: 52px;
+  padding-top: 2px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.coming-time.dated {
+  width: 124px;
+}
+.coming-row.past .coming-time {
+  color: var(--late);
+}
+.coming-kind {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.coming-kind.kind-reminder {
+  color: var(--text);
+}
+.coming-kind.kind-answer_by,
+.coming-kind.kind-due {
+  color: var(--caution);
+}
+.coming-sub {
+  margin: -4px 6px 10px;
+  font-size: 13.5px;
+  color: var(--text-3);
+}
+.coming-fold {
+  padding: 10px 16px;
+  font-size: 14px;
+  color: var(--text-3);
+}
+.team-agenda-day {
+  margin-top: 14px;
+}
+.team-agenda-day .side-label {
+  margin-left: 6px;
+}
+
+@media (max-width: 899px) {
+  .coming-time.dated {
+    width: 92px;
+  }
+}
