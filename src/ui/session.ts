@@ -4,6 +4,7 @@ const identity =
   typeof document === "undefined"
     ? undefined
     : document.querySelector<HTMLScriptElement>("script[data-instance]")?.dataset;
+export const trial = identity?.trial === "true";
 export const namespace = "dayhull." + (identity?.profile ?? "sample") + ".";
 export const restartEvent = "dayhull:restart";
 let invalid = false;

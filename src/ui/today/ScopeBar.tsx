@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Board } from "../common.tsx";
 import { FilterIcon, SearchIcon, DisplayIcon, CloseIcon } from "../icons.tsx";
 import {
@@ -19,6 +19,7 @@ export type Display = { group: Group; sort: Sort };
 export function ScopeBar({
   b,
   visible,
+  layoutPicker,
   scope,
   setScope,
   search,
@@ -33,6 +34,7 @@ export function ScopeBar({
 }: {
   b: Board;
   visible: boolean;
+  layoutPicker: ReactNode;
   scope: Scope;
   setScope: (v: Scope) => void;
   search: (q: string) => void;
@@ -119,6 +121,7 @@ export function ScopeBar({
             </span>
           ))}
         </div>
+        {layoutPicker}
         <div className="scope-tools">
           <button
             className={"scope-icon" + (query ? " on" : "")}
@@ -242,6 +245,7 @@ export function ScopeBar({
       )}
       {panel === "display" && (
         <div className="filters-line">
+          {layoutPicker}
           <label>
             Group by{" "}
             <select

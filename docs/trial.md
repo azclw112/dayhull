@@ -6,7 +6,7 @@ From a DayHull checkout with dependencies installed, run this on macOS or Linux.
 bun run try-resume
 ```
 
-Open the printed loopback URL. Look for **Temporary trial**. Leave the terminal running.
+Open the printed loopback URL. Look for **Temporary trial**. The weather card shows the same fictional forecast as the demo and never requests your location. Leave the terminal running.
 
 1. Open **Trial · ID at signup?** Choose either signup flow. The optional **short** preset selects a shorter scripted draft.
 2. Watch **TrialProduct** pick up the answer and report progress. A new process prepares the matching copy and returns the same card for review after a few seconds.

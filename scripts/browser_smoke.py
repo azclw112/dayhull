@@ -74,15 +74,20 @@ def rich(browser):
     demo = Path(__file__).resolve().parents[1] / "preview.html"
     errors = []
 
-    def start(width=1420, fixed=False):
+    def start(width=1420, fixed=False, hour=12):
         page = browser.new_page(
             viewport={"width": width, "height": 900}, has_touch=width < 700, timezone_id="UTC",
             color_scheme="dark" if width < 700 else "light", reduced_motion="reduce",
         )
         if fixed:
             from datetime import datetime, timezone
-            page.clock.set_fixed_time(datetime(2027, 3, 8, 12, 0, tzinfo=timezone.utc))
+            page.clock.set_fixed_time(datetime(2027, 3, 8, hour, 0, tzinfo=timezone.utc))
         page.set_default_timeout(6200)
+        page.add_init_script("""
+            Object.defineProperty(navigator, "geolocation", {
+              get() { console.error("Unexpected request for location"); return undefined; }
+            });
+        """)
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("request", lambda r: errors.append(r.url[:100]) if r.url.startswith("http") else None)
         page.on("console", lambda m: errors.append(m.text[:180]) if m.type == "error" else None)
@@ -95,6 +100,24 @@ def rich(browser):
 
     def example(page, label):
         page.locator(".demo-scroll button").filter(has_text=label).first.click()
+
+    for width, hour, sky, temp in [(1420, 12, ".sun-disc", "20°"), (320, 22, ".moon", "14°")]:
+        page = start(width, fixed=True, hour=hour)
+        forecast = page.get_by_role("img", name="Sample weather in Port Azure", exact=False)
+        expect(forecast).to_be_visible()
+        expect(forecast.locator(".weather-temp")).to_have_text(temp)
+        expect(forecast.locator(".weather-range")).to_have_text("H 21° L 12° · 30% rain")
+        expect(forecast.locator(sky)).to_be_visible()
+        assert forecast.locator(".drift").evaluate("e => getComputedStyle(e).animationName") == "none"
+        assert page.locator(".hero").evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+        if width < 720:
+            button(page, "Display").click()
+        button(page, "Focus").click()
+        expect(page.locator(".home.focus-layout")).to_be_visible()
+        button(page, "Lanes").click()
+        page.locator(".hero-side .brief-mark").click()
+        expect(page.locator(".issue-body-grid")).to_contain_text("30% chance of rain in Port Azure")
+        page.close()
 
     page = start()
     example(page, "Review PDF")
@@ -313,6 +336,6 @@ if __name__ == "__main__":
         try:
             smoke(browser)
             rich(browser)
-            print("Passed goals, receipt, return, files, email, models, chats, Inbox, analytics and mobile checks offline.")
+            print("Passed weather, goals, receipt, return, files, email, models, chats, Inbox, analytics and mobile checks offline.")
         finally:
             browser.close()

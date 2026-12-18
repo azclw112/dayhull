@@ -1,0 +1,197 @@
+.weather {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 20px 8px 8px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--tile-shadow);
+  animation: pop 560ms var(--ease) both;
+  animation-delay: 140ms;
+}
+.weather::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--sky-tint, none);
+}
+.weather.day.sky-partly {
+  --sky-tint: radial-gradient(
+    120% 140% at 0% 0%,
+    rgba(255, 190, 40, 0.16),
+    rgba(120, 160, 220, 0.08) 55%,
+    transparent 80%
+  );
+}
+.weather.night {
+  --sky-tint: radial-gradient(120% 140% at 0% 0%, rgba(90, 100, 200, 0.2), transparent 65%);
+}
+.weather-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.weather-temp {
+  font: 600 32px/1 var(--display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.weather-label {
+  margin-top: 5px;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.weather-range {
+  font-size: 12.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sky {
+  flex: none;
+  overflow: visible;
+}
+.sky .sun-disc {
+  fill: #ffb400;
+  filter: drop-shadow(0 0 5px rgba(255, 180, 0, 0.55));
+}
+.sky .rays line {
+  stroke: #ffb400;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.sky .rays {
+  animation: sky-spin 36s linear infinite;
+}
+.sky .moon {
+  fill: #f3d98b;
+  filter: drop-shadow(0 0 4px rgba(243, 217, 139, 0.45));
+}
+.sky .star {
+  fill: #f3d98b;
+  animation: sky-twinkle 3.4s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.sky .drift {
+  animation: sky-drift 6s ease-in-out infinite alternate;
+  animation-delay: var(--d, 0s);
+}
+.sky .cloud {
+  fill: #ffffff;
+  stroke: rgba(0, 0, 0, 0.07);
+  stroke-width: 0.8;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.1));
+}
+@keyframes sky-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes sky-drift {
+  from {
+    transform: translateX(-1.5px);
+  }
+  to {
+    transform: translateX(2px);
+  }
+}
+@keyframes sky-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The morning issue peeks out from behind the sky. */
+.hero-side {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+}
+.hero-side > .weather {
+  z-index: 1;
+}
+.hero .hero-side .brief-mark {
+  position: relative;
+  inset: auto;
+  margin: 0 -18px 0 0;
+}
+.hero:has(.hero-side) .hero-main {
+  padding-right: 0;
+}
+.scope-head > .seg {
+  flex: none;
+}
+.filters-line > .seg {
+  display: none;
+}
+@container (min-width: 720px) and (max-width: 860px) {
+  .hero:has(.hero-side) h1 {
+    font-size: clamp(38px, 13.5cqi - 57px, 54px);
+  }
+}
+@container (max-width: 720px) {
+  .hero:has(.hero-side) {
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .hero:has(.hero-side) .hero-main {
+    flex: none;
+  }
+  .hero-side {
+    align-self: flex-end;
+  }
+  .hero .hero-side .brief-mark {
+    width: 66px;
+    height: 88px;
+    margin-right: -13px;
+  }
+  .hero-side .brief-mini {
+    width: 58px;
+  }
+  .scope-head > .seg {
+    display: none;
+  }
+  .filters-line > .seg {
+    display: inline-flex;
+  }
+  .weather {
+    padding: 4px 16px 4px 4px;
+    border-radius: 20px;
+  }
+  .weather .sky {
+    width: 48px;
+    height: 48px;
+  }
+  .weather-temp {
+    font-size: 24px;
+  }
+  .weather-label {
+    margin-top: 3px;
+    font-size: 13px;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .weather .sky .cloud {
+    fill: #e6e9ef;
+    stroke: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weather,
+  .weather .sky * {
+    animation: none !important;
+  }
+}

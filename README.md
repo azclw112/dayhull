@@ -20,7 +20,7 @@ Set a goal and choose what matters right now. Let your agents work in parallel. 
 
 Use **Stop** on an active turn to pause the handoff. **Resume** continues a stopped card. In chat, try **Retry** after stopping a message.
 
-The demo uses [fictional work](docs/demo-assets.md) and prepared responses. Models are simulated. No accounts, mail delivery or uploads to a server. Reload to reset the tab.
+The demo uses [fictional work](docs/demo-assets.md) and prepared responses. The weather beside The Morning is a sample forecast for Port Azure. Its sky follows your clock, with no location request or external weather service. Models are simulated. No accounts, mail delivery or uploads to a server. Reload to reset the tab.
 
 [![Three original photos offered for review, with a recommendation and ways to refine the direction.](docs/choices.png)](https://azclw112.github.io/dayhull/#/card/5)
 
@@ -60,7 +60,7 @@ For your own persistent board, run `bun run start`, open [127.0.0.1:4327](http:/
 | --- | --- |
 | **Today** | See your Main quest, dates you don’t want to miss and quick wins. Keep commitments beside new decisions. Move a card into First, file it by area or pin it. |
 | **Side quests** | Set aside projects until your evening. Mark individual cards or choose areas and matters in Settings. Protect a deadline with Don’t miss. |
-| **Focus** | Pick the time you have. See what fits and start a timed block. Review interruptions at the end. |
+| **Focus** | On smaller demo screens, open Display to switch between Lanes and Focus. Pick the time you have. See what fits and start a timed block. Review interruptions at the end. |
 | **Inbox** | Triage decisions, updates and replies. Answer a message or add a note without leaving your current task. |
 | **Chats** | Search conversations, compare alternatives, attach files, switch models, stop a turn or retry a message. |
 | **Team and Working** | Check pickup, progress and handoffs. Inspect the steps or nudge a stalled worker. |

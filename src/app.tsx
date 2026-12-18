@@ -1,4 +1,5 @@
 import "./ui/validation.ts";
+import { trial } from "./ui/session.ts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import { latest, status, type Card, type State, type Human } from "./core.ts";
@@ -50,7 +51,6 @@ import {
 } from "./ui/icons.tsx";
 import "./app.css";
 
-const trial = !DEMO && !!document.querySelector("script[data-trial=true]");
 type Route = { page: Page; date?: string; id?: number; run?: Run; seed?: string };
 function readRoute(): Route {
   const [, page, id] = location.hash.split("/");

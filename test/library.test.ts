@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { addBrief, briefHandoffKey, briefInput, localDate } from "../src/brief.ts";
 import { act, empty, latest, status } from "../src/core.ts";
 import { seedLibrary } from "../src/examples/library.ts";
+import { sampleWeather } from "../src/examples/weather.ts";
 import { schedule, localMinute } from "../src/ui/briefs/schedule.ts";
 import { sectionBlocks, morningParts } from "../src/ui/briefs/sections.ts";
 
@@ -123,7 +124,19 @@ test("sample issues cross calendar boundaries without touching cards", () => {
     "handoff",
     "wins",
     "coming",
+    "weather",
   ]);
+  expect(issue.morning?.weather).toContain("30% chance of rain in Port Azure");
+});
+
+test("the fictional sky follows local time and never changes the forecast", () => {
+  const at = (hour: number) => sampleWeather(new Date(2028, 0, 1, hour).getTime());
+  expect(at(6)).toMatchObject({ day: false, temp: 14 });
+  expect(at(7)).toMatchObject({ day: true, temp: 18 });
+  expect(at(12)).toMatchObject({ day: true, temp: 20 });
+  expect(at(18)).toEqual(at(12));
+  expect(at(19)).toEqual(at(6));
+  expect(at(23)).toMatchObject({ place: "Port Azure", rain: 30, high: 21, low: 12, label: "Partly cloudy" });
 });
 
 const structured = {

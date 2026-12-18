@@ -1,3 +1,5 @@
+import { SampleWeather } from "./Weather.tsx";
+import { trial } from "./session.ts";
 import { DemoShelf } from "./DemoShelf.tsx";
 import { BriefMark } from "./Library.tsx";
 import { useMemo, useState } from "react";
@@ -200,6 +202,23 @@ export function Home({
       : null;
   const catchUp = useCatchUp(b, visible, plan?.held ?? []);
   const hour = new Date(now).getHours();
+  const sample = DEMO || trial;
+  const layoutPicker = active.length > 0 && !running && !query && (
+    <div className="seg" role="group" aria-label="Layout">
+      {(["lanes", "focus"] as const).map((x) => (
+        <button
+          key={x}
+          aria-pressed={mode === x}
+          onClick={() => {
+            changeLayout(x);
+            displayAs({ group: "Priority", sort: "Priority" });
+          }}
+        >
+          {x === "lanes" ? "Lanes" : "Focus"}
+        </button>
+      ))}
+    </div>
+  );
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   function reorder(c: Card, onto: number) {
     if (!plan || running) return;
@@ -232,23 +251,15 @@ export function Home({
             </button>
             {s.goal && <WeekLine b={b} />}
           </div>
-          {!running && !query && <BriefMark b={b} />}
-          {active.length > 0 && !running && !query && (
-            <div className="seg" role="group" aria-label="Layout">
-              {(["lanes", "focus"] as const).map((x) => (
-                <button
-                  key={x}
-                  aria-pressed={mode === x}
-                  onClick={() => {
-                    changeLayout(x);
-                    displayAs({ group: "Priority", sort: "Priority" });
-                  }}
-                >
-                  {x === "lanes" ? "Lanes" : "Focus"}
-                </button>
-              ))}
+          {sample ? (
+            <div className="hero-side">
+              <BriefMark b={b} />
+              <SampleWeather now={now} />
             </div>
+          ) : (
+            !running && !query && <BriefMark b={b} />
           )}
+          {!sample && layoutPicker}
         </header>
         {DEMO && !running && !query && <DemoShelf b={b} />}
         {mode === "lanes" && !scoped && <Returns b={b} />}
@@ -259,6 +270,7 @@ export function Home({
           <>
             {!running && (
               <ScopeBar
+                layoutPicker={sample && layoutPicker}
                 b={b}
                 visible={visible}
                 scope={scope}

@@ -1,5 +1,6 @@
 import { addBrief, localDate } from "../brief.ts";
 import type { State } from "../core.ts";
+import { sampleForecast } from "./weather.ts";
 const earlier = [
   [
     "The first pilot arrives tomorrow. Walk through setup once with a new file.",
@@ -71,6 +72,7 @@ export function seedLibrary(s: State, now = Date.now()) {
         { start: "16:00", what: "Check with Support" },
       ],
       morning: {
+        weather: `There’s a ${sampleForecast.rain}% chance of rain in ${sampleForecast.place} today. Keep the catalog shoot under cover on the terrace.`,
         focus: {
           move: "Decide whether to ask for a company ID at **checkout**. Six of the nine stalled pilots stopped at this field. Product can test the change today.",
           cardId: card("import"),
