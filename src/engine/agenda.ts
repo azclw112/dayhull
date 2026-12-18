@@ -48,7 +48,10 @@ export function team(s: State, now: number): Group[] {
     received = group("Received");
   const rows = s.cards
     .filter(withAgent)
-    .map((card) => ({ card, at: Math.min(card.checkAt ?? Infinity, dates(card).deadline) }))
+    .map((card) => ({
+      card,
+      at: Math.min(card.followUpAt ?? card.checkAt ?? Infinity, dates(card).deadline),
+    }))
     .sort((a, b) => a.at - b.at);
   for (const { card, at } of rows) {
     if (at <= now) overdue.cards.push(card);
@@ -81,7 +84,9 @@ export function slips(s: State, now: number): Slip[] {
       const key = [card.id, latest(card).revision, kind, at].join(":");
       items.push({ key, card, why, at });
     };
-    if (withAgent(card) && card.checkAt != null && card.checkAt <= now)
+    if (withAgent(card) && card.followUpAt != null && card.followUpAt <= now)
+      add("followUp", card.followUpAt, "Time to follow up with " + card.owner);
+    if (withAgent(card) && card.followUpAt == null && card.checkAt != null && card.checkAt <= now)
       add("check", card.checkAt, `${card.owner} was due to check in ${stamp(card.checkAt)}`);
 
     const away = withAgent(card) || card.place === "later" || !!card.snooze;

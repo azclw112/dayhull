@@ -1,0 +1,79 @@
+{
+  "first-import.pdf": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "first-import.pdf",
+    "type": "application/pdf",
+    "bytes": 8365,
+    "sha256": "a22db83d4b564fae03fc3b151f6c9ff2f49e35b89bdecc8d13f7c2f9a9e1db43"
+  },
+  "carafe.jpg": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "carafe.jpg",
+    "type": "image/jpeg",
+    "bytes": 468135,
+    "sha256": "7123ef50b432c7094abaf5bba5b7fc1303d230619266b11b05d97fcd9a71eceb"
+  },
+  "breakfast.jpg": {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "breakfast.jpg",
+    "type": "image/jpeg",
+    "bytes": 714361,
+    "sha256": "c7388a55b92e57bc2b2475e33a504cbf4121903393b1538b077031873cd7b287"
+  },
+  "workshop.jpg": {
+    "id": "00000000-0000-4000-8000-000000000004",
+    "name": "workshop.jpg",
+    "type": "image/jpeg",
+    "bytes": 343523,
+    "sha256": "9f06d6cc2e10b1be4611c64db222beaf903eab366b0d90f21e238e6dcc368398"
+  },
+  "import-revised.pdf": {
+    "id": "00000000-0000-4000-8000-000000000005",
+    "name": "import-revised.pdf",
+    "type": "application/pdf",
+    "bytes": 8399,
+    "sha256": "e293fff863b0f2f7a049b082755e0c3879ee0733d9af57eb849716116d4baa72"
+  },
+  "terrace.jpg": {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "name": "terrace.jpg",
+    "type": "image/jpeg",
+    "bytes": 361474,
+    "sha256": "35d815bb62aae53ce75120ea741779f4624e2fecdefd4eb41f6eb6de799caa4f"
+  },
+  "clay.jpg": {
+    "id": "00000000-0000-4000-8000-000000000007",
+    "name": "clay.jpg",
+    "type": "image/jpeg",
+    "bytes": 390474,
+    "sha256": "41d7dbd873cd34a4dbb91cf0b98bb07f9a5cc0efd44b713e2a3794290e73738e"
+  },
+  "linen.jpg": {
+    "id": "00000000-0000-4000-8000-000000000008",
+    "name": "linen.jpg",
+    "type": "image/jpeg",
+    "bytes": 326412,
+    "sha256": "e225fac02b0fe45773ac7b23aaeec70f67bfccf4e8a04c3c6abc8fb3ff5d071f"
+  },
+  "citrus.jpg": {
+    "id": "00000000-0000-4000-8000-000000000009",
+    "name": "citrus.jpg",
+    "type": "image/jpeg",
+    "bytes": 467623,
+    "sha256": "e3407a3fee232ad3fa80b13754bea0e5371f356c9e50d56cf8b27aceaec8c079"
+  },
+  "wheel.jpg": {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "name": "wheel.jpg",
+    "type": "image/jpeg",
+    "bytes": 372534,
+    "sha256": "b0b58aa0252bbacc09e81ba2283bc40d8413f83220e9f3e4333fb48253dda6a8"
+  },
+  "glazes.jpg": {
+    "id": "00000000-0000-4000-8000-000000000011",
+    "name": "glazes.jpg",
+    "type": "image/jpeg",
+    "bytes": 644789,
+    "sha256": "97a5b5817a489eba34d4e34fb38c65a69f89012851fed22535357c707e14625c"
+  }
+}

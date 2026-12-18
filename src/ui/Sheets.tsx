@@ -1,3 +1,7 @@
+import { EveningSettings, MissBy } from "./SideQuests.tsx";
+import { NotificationSettings } from "./Inbox.tsx";
+import { ModelPicker, roster } from "./Controls.tsx";
+import { useAttachments } from "./Files.tsx";
 import { Connect } from "./Connect.tsx";
 import { useState, type ReactNode } from "react";
 import { latest, status, slug, type Card } from "../core.ts";
@@ -9,10 +13,20 @@ function Goal({ b }: { b: Board }) {
   const [version] = useState(s.goalVersion);
   const [goal, title] = useState(s.goal),
     [why, reason] = useState(s.goalWhy || ""),
+    [focus, setFocus] = useState(s.goalFocus || ""),
     [target, setTarget] = useState(s.target || "");
-  const [review, setReview] = useState(s.reviewAt && s.reviewAt > b.now ? localInput(s.reviewAt) : "");
-  const reviewAt = review ? Date.parse(review) : undefined;
-  const valid = !review || (Number.isFinite(reviewAt) && reviewAt! > b.now);
+  const [review, setReview] = useState(
+    !s.goalStale && s.reviewAt && s.reviewAt > b.now ? localInput(s.reviewAt) : "",
+  );
+  // Keep the original instant when a minute-resolution input hasn't changed.
+  const reviewAt = !review
+    ? undefined
+    : s.reviewAt && localInput(s.reviewAt) === review
+      ? s.reviewAt
+      : Date.parse(review);
+  const valid =
+    reviewAt === undefined ||
+    (Number.isFinite(reviewAt) && reviewAt > b.now && localInput(reviewAt) === review);
   const stale = version !== s.goalVersion;
   return (
     <form
@@ -24,6 +38,7 @@ function Goal({ b }: { b: Board }) {
           goalVersion: version,
           goal,
           goalWhy: why.trim() || undefined,
+          goalFocus: focus.trim() || undefined,
           target: target.trim() || undefined,
           reviewAt,
         });
@@ -34,16 +49,25 @@ function Goal({ b }: { b: Board }) {
               version === next.goalVersion
                 ? "Goal confirmed."
                 : DEMO && goals.some((g) => g.goal === goal.trim())
-                  ? "Priorities updated for this goal."
-                  : "Goal saved. Agents will see it on their next check.",
+                  ? focus.trim()
+                    ? "Focus saved. Demo priorities follow the sample goal."
+                    : "Priorities updated for this goal."
+                  : "Goal saved. This guides new turns.",
           });
         }
       }}
     >
-      <p>
-        What would make your work count? Your agents will use this to judge which decisions are worth your
-        time.
-      </p>
+      {s.goalStale ? (
+        <p>
+          Your review was due{s.reviewAt ? " " + when(s.reviewAt) : ""}. Confirm or edit your goal so agents
+          can use it again. Leave the date blank for no further reminder.
+        </p>
+      ) : (
+        <p>
+          What would make your work count? Your agents use this goal to judge which decisions are worth your
+          time.
+        </p>
+      )}
       {DEMO && (
         <div className="example-goals">
           <b>Try a different goal</b>
@@ -53,6 +77,10 @@ function Goal({ b }: { b: Board }) {
               aria-pressed={g.goal === goal}
               key={g.goal}
               onClick={() => {
+                if (goal.trim() !== g.goal) {
+                  setFocus("");
+                  setReview("");
+                }
                 title(g.goal);
                 reason(g.goalWhy);
                 setTarget(g.target);
@@ -93,6 +121,16 @@ function Goal({ b }: { b: Board }) {
         />
       </label>
       <label>
+        Right now <span>Optional · what matters most this week</span>
+        <textarea
+          rows={2}
+          maxLength={160}
+          value={focus}
+          onChange={(e) => setFocus(e.target.value)}
+          placeholder="Unblock the teams stuck on their first file"
+        />
+      </label>
+      <label>
         Review on <span>Optional · local time</span>
         <input type="datetime-local" value={review} onChange={(e) => setReview(e.target.value)} />
       </label>
@@ -101,7 +139,8 @@ function Goal({ b }: { b: Board }) {
         <p className="validation">This goal changed elsewhere. Close and reopen to see the latest version.</p>
       ) : (
         <p className="hint">
-          Changing the goal clears old priorities. Your own picks and deadlines stay in place.
+          Changing the goal or this week’s focus clears old priorities. Your own picks and deadlines stay in
+          place.
         </p>
       )}
       <div className="buttons">
@@ -113,19 +152,33 @@ function Goal({ b }: { b: Board }) {
   );
 }
 
-function Task({ b }: { b: Board }) {
+function Task({ b, previous }: { b: Board; previous?: Card }) {
   const [version] = useState(b.s.goalVersion),
     [key] = useState(() => crypto.randomUUID());
-  const owners = Array.from(new Set(b.s.cards.map((c) => c.owner))).sort();
-  const [owner, choose] = useState(owners.length === 1 ? owners[0] : "");
-  const [title, name] = useState(""),
+  const owners = roster(b);
+  const [owner, choose] = useState(previous?.owner ?? (owners.length === 1 ? owners[0] : ""));
+  const [title, name] = useState(previous ? latest(previous).ask.title : ""),
     [text, write] = useState(""),
-    [area, group] = useState("");
+    [area, group] = useState(previous ? (latest(previous).ask.area ?? "") : "");
+  const prefix =
+    previous && owner.trim() === previous.owner
+      ? "Similar to your card #" + previous.id + " (round " + latest(previous).revision + "). "
+      : "";
+  const [preset, pick] = useState<string>();
+  const files = useAttachments(owner.trim(), b.busy);
   const invalid = !slug.safeParse(owner.trim()).success;
   const stale = b.s.goalStale || b.s.goalVersion !== version;
-  const allowed = !invalid && title.trim() && text.trim() && !stale && !b.busy;
+  const allowed =
+    !invalid &&
+    title.trim() &&
+    text.trim() &&
+    text.length + prefix.length <= 4000 &&
+    !stale &&
+    !b.busy &&
+    !files.loading;
   return (
     <form
+      {...files.dropzone}
       onSubmit={async (e) => {
         e.preventDefault();
         if (!allowed) return;
@@ -134,17 +187,35 @@ function Task({ b }: { b: Board }) {
           key,
           goalVersion: version,
           owner: owner.trim(),
+          modelPreset: preset,
+          files: files.files,
           title,
-          text,
+          text: prefix + text.trim(),
           area: area.trim() || undefined,
         });
         if (!next) return;
+        files.clear();
         const card = next.cards.find((c) => c.owner === owner.trim() && latest(c).ask.key === key)!;
         b.show(null);
-        b.toast({ text: "Queued for " + card.owner + ".", label: "View", action: () => b.open(card) });
+        b.toast({
+          text:
+            (DEMO || b.routes.some((r) => r.owner === card.owner) ? "Resuming " : "Saved for ") +
+            card.owner +
+            ".",
+          label: "View",
+          action: () => b.open(card),
+        });
       }}
     >
       <p className="goal-in-task">{b.s.goal}</p>
+      {previous && (
+        <p className="hint">
+          A new task like #{previous.id}. This copies the title and area only.{" "}
+          {prefix
+            ? "The same worker can refer back to the original."
+            : "Describe the task for the new worker without assuming access to the original."}
+        </p>
+      )}
       <label>
         Assign to <span>Exact worker name</span>
         <input
@@ -153,7 +224,10 @@ function Task({ b }: { b: Board }) {
           maxLength={48}
           required
           value={owner}
-          onChange={(e) => choose(e.target.value)}
+          onChange={(e) => {
+            choose(e.target.value);
+            pick(undefined);
+          }}
         />
       </label>
       <datalist id="workers">
@@ -179,23 +253,34 @@ function Task({ b }: { b: Board }) {
         <textarea
           required
           rows={4}
-          maxLength={4000}
+          maxLength={4000 - prefix.length}
           value={text}
           onChange={(e) => write(e.target.value)}
-          placeholder="What should they bring back, and when should they check with you?"
+          placeholder={
+            previous
+              ? "What’s different this time?"
+              : "What should they bring back, and when should they check with you?"
+          }
         />
       </label>
       <label>
         Area <span>Optional</span>
         <input value={area} onChange={(e) => group(e.target.value)} maxLength={280} placeholder="Product" />
       </label>
+      {files.list}
+      <div className="talk-actions">
+        {files.button}
+        <ModelPicker b={b} owner={owner.trim()} value={preset} onChange={pick} />
+      </div>
       {stale ? (
         <p className="validation">Your goal needs review. Reopen this task after confirming the goal.</p>
       ) : (
         <p className="hint">
           {DEMO
             ? "Demo workers simulate pickup. Nothing leaves this page."
-            : "This queues the task. The worker must check its inbox to start."}
+            : b.routes.some((r) => r.owner === owner.trim())
+              ? "This starts a turn in the linked session."
+              : "The worker can read this task in its inbox. Link a session to resume automatically."}
         </p>
       )}
       <div className="buttons">
@@ -319,7 +404,10 @@ function Block({ b, c }: { b: Board; c: Card }) {
   );
 }
 const shortcuts = [
-  ["⌘ / Ctrl + K", "New task"],
+  ["⌘ / Ctrl + K", "New chat"],
+  ["⌘ / Ctrl + J", "Chats"],
+  ["⌘ / Ctrl + Shift + K", "New task"],
+  ["V on a card", "Ask for variations"],
   ["⌘ / Ctrl + \\", "Fold or expand the sidebar"],
   ["/", "Search all cards"],
   ["F · V", "Filter · Display"],
@@ -331,7 +419,7 @@ const shortcuts = [
   ["X · Z", "Drop · Undo while offered"],
   ["Alt + ↑ / ↓", "Reorder in Focus"],
   ["N · P", "Next · previous card in a run"],
-  ["1–6, Enter", "Focus a choice, then confirm"],
+  ["1–9, Enter", "Focus a choice, then confirm"],
   ["⌘ / Ctrl + Enter", "Send a written reply or note"],
   ["Esc", "Go back or close"],
 ];
@@ -351,7 +439,7 @@ export function Sheets({ sheet, b, error }: { sheet: Sheet; b: Board; error: str
   }
   if (sheet === "goal") return panel(b.s.goal ? "Your goal" : "Set your first goal", <Goal b={b} />);
   if (sheet === "task") return panel("New task", <Task b={b} />);
-  if (sheet === "connect") return panel("Connect an agent", <Connect />);
+  if (sheet === "connect") return panel("Connect an agent", <Connect b={b} />);
   if (sheet === "help")
     return panel(
       "Keyboard shortcuts",
@@ -366,6 +454,7 @@ export function Sheets({ sheet, b, error }: { sheet: Sheet; b: Board; error: str
         ))}
       </dl>,
     );
+  if (sheet === "evening") return panel("Your evening", <EveningSettings b={b} />);
   if (sheet === "settings")
     return panel(
       "Settings",
@@ -374,6 +463,8 @@ export function Sheets({ sheet, b, error }: { sheet: Sheet; b: Board; error: str
           {(
             [
               ["goal", "Your goal"],
+              ["evening", "Your evening"],
+              ["task", "New task"],
               ["connect", "Connect an agent"],
               ["help", "Keyboard shortcuts"],
             ] as const
@@ -382,7 +473,21 @@ export function Sheets({ sheet, b, error }: { sheet: Sheet; b: Board; error: str
               {label} ›
             </button>
           ))}
+          <button onClick={() => b.go("side")}>Side quests ›</button>
+          <button onClick={() => b.go("library")}>Library ›</button>
+          <button onClick={() => b.go("review")}>Review ›</button>
+          <button onClick={() => b.go("usage")}>Usage ›</button>
+          <button onClick={() => b.go("autopilot")}>Autopilot ›</button>
+          <button
+            onClick={() => {
+              b.show(null);
+              b.panel("working");
+            }}
+          >
+            Working now ›
+          </button>
         </div>
+        <NotificationSettings b={b} />
         <p>
           DayHull ·{" "}
           {DEMO
@@ -397,8 +502,10 @@ export function Sheets({ sheet, b, error }: { sheet: Sheet; b: Board; error: str
       </>,
     );
   const card = b.s.cards.find((c) => c.id === sheet.id && latest(c).revision === sheet.revision);
+  if (sheet.type === "similar" && card) return panel("Start a similar one", <Task b={b} previous={card} />);
   if (!card || status(card) !== "waiting")
     return panel("This card changed", <p>Close this window and review the latest version.</p>);
+  if (sheet.type === "miss") return panel("Don’t let me miss this", <MissBy b={b} c={card} />);
   if (sheet.type === "block") return panel("Start a focus block", <Block b={b} c={card} />);
   return panel("When should it come back?", <Postpone b={b} c={card} />);
 }

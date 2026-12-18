@@ -1,4 +1,11 @@
-import { useId } from "react";
+import { useState, useMemo } from "react";
+import { DayFlow } from "./DayFlow.tsx";
+import { Print, coverName } from "./briefs/Print.tsx";
+import { SectionIcon } from "./briefs/Icons.tsx";
+import { sectionBlocks, sectionKind, move, morningParts } from "./briefs/sections.ts";
+import { FocusPart, MorningSection } from "./briefs/MorningParts.tsx";
+import { Section, type PartWithContent } from "./briefs/Section.tsx";
+import { Contents, useReadingPosition, type Part } from "./briefs/Contents.tsx";
 import { localDate, type Brief } from "../brief.ts";
 import { type Board } from "./common.tsx";
 import { DayDial } from "./DayDial.tsx";
@@ -23,7 +30,7 @@ function sorted(b: Board): BriefEntry[] {
     .sort((a, c) => c.date.localeCompare(a.date));
 }
 export function BriefMark({ b }: { b: Board }) {
-  const latest = sorted(b)[0];
+  const [latest, before] = sorted(b);
   if (!latest) return null;
   const today = latest.date === localDate(b.now),
     fresh = today && !b.seenBriefs.includes(latest.date);
@@ -33,17 +40,18 @@ export function BriefMark({ b }: { b: Board }) {
       onClick={() => b.go("library", latest.date)}
       aria-label={`${MASTHEAD}, issue ${latest.issue}${fresh ? ", unread" : today ? "" : ", the last issue"}`}
     >
-      <span className="brief-mark-swing" aria-hidden>
-        <span className="brief-mark-pin" />
-        <span className="brief-mark-thread" />
-        <span className="brief-mark-print">
-          <span className="brief-mark-cover">
-            <Print date={latest.date} />
-            <span className="brief-mark-head">{MASTHEAD}</span>
+      <span className="brief-mark-stack" aria-hidden>
+        {before && (
+          <span className="brief-mini underneath">
+            <Print date={before.date} />
+            <span className="brief-mini-head">{MASTHEAD}</span>
           </span>
-          <span className="brief-mark-caption">No. {latest.issue}</span>
-          {fresh && <span className="brief-mark-glow" />}
+        )}
+        <span className="brief-mini front">
+          <Print date={latest.date} />
+          <span className="brief-mini-head">{MASTHEAD}</span>
         </span>
+        {fresh && <span className="brief-mark-glow" />}
       </span>
     </button>
   );
@@ -96,7 +104,8 @@ function Latest({ entry, fresh, open }: { entry: BriefEntry; fresh: boolean; ope
         <h2>{fullDate(entry.date)}</h2>
         <p className="mag-latest-lead">{entry.lead || "A light day."}</p>
         <span className="issue-credit">
-          {entry.slots?.length ? entry.slots.length + " planned" : "No timed items"}
+          {entry.slots?.length ? entry.slots.length + " planned" : "No timed items"} · Cover by DayHull ·{" "}
+          {coverName(entry.date)}
         </span>
         <button className="btn primary" onClick={open}>
           Read the issue
@@ -106,62 +115,155 @@ function Latest({ entry, fresh, open }: { entry: BriefEntry; fresh: boolean; ope
   );
 }
 
-export function Library({ b, date }: { b: Board; date?: string }) {
-  const board = b,
-    list = sorted(b);
-  const i = list.findIndex((x) => x.date === date);
-  const entry = list[i],
-    older = list[i + 1],
-    newer = list[i - 1];
-  if (entry)
-    return (
-      <main className="page issue-page">
-        <article className="page-inner wide issue">
-          <button className="back" onClick={() => b.go("library")}>
-            ‹ All issues
-          </button>
-          <header className="issue-head">
-            <MagCover issue={entry.issue} date={entry.date} size="large" />
-            <div className="issue-title">
-              <span className="issue-kicker">
-                <b>{MASTHEAD}</b> · No. {entry.issue} · {clock(entry.at)}
-              </span>
-              <h1>{fullDate(entry.date)}</h1>
-              <div className="issue-note">
-                <p>{entry.lead}</p>
-              </div>
-              <span className="issue-credit">Goal · {entry.goal}</span>
+function Issue({
+  entry,
+  older,
+  newer,
+  b,
+}: {
+  entry: BriefEntry;
+  older?: BriefEntry;
+  newer?: BriefEntry;
+  b: Board;
+}) {
+  const page = useReadingPosition("issue-" + entry.date);
+  const [dial, change] = useState(false);
+  const { sections, asides } = useMemo(() => {
+    const asides = entry.coverage ? [entry.coverage] : [];
+    const sections: PartWithContent[] = [];
+    entry.sections.forEach((section, index) => {
+      const parsed = sectionBlocks(section.text);
+      asides.push(...parsed.asides);
+      const kind = section.kind ?? (section.handoff ? "handoff" : sectionKind(section.title));
+      if (parsed.blocks.length || section.cardId || section.handoff)
+        sections.push({
+          id: "part-" + index,
+          title: section.title,
+          kind,
+          section,
+          index,
+          blocks: parsed.blocks,
+        });
+    });
+    return { sections, asides };
+  }, [entry.coverage, entry.sections]);
+  const focus = sections.find((part) => part.kind === "focus");
+  const remaining = sections.filter((part) => part !== focus);
+  const { morning } = entry;
+  const structured = morning ? morningParts(morning) : [];
+  const parts: Part[] = [
+    ...(morning?.focus ? [move] : focus ? [focus] : []),
+    { id: "part-day", title: "Your day", kind: "day" },
+    ...structured,
+    ...remaining,
+  ];
+  if (asides.length) parts.push({ id: "part-about", title: "About this issue", kind: "about" });
+  const schedule = { slots: entry.slots ?? [], date: entry.date, now: b.now };
+  return (
+    <main className="page issue-page" ref={page}>
+      <article className="page-inner wide issue">
+        <button className="back" onClick={() => b.go("library")}>
+          ‹ All issues
+        </button>
+        <header className="issue-head">
+          <MagCover issue={entry.issue} date={entry.date} size="large" />
+          <div className="issue-title">
+            <span className="issue-kicker">
+              <b>{MASTHEAD}</b> · No. {entry.issue} · {clock(entry.at)}
+            </span>
+            <h1>{fullDate(entry.date)}</h1>
+            <div className="issue-note">
+              <p>{entry.lead}</p>
             </div>
-          </header>
-          <section className="issue-day">
-            <h2 className="issue-label">Your day</h2>
-            <DayDial slots={entry.slots || []} date={entry.date} now={b.now} />
-            {!entry.slots?.length && <p className="hint">No planned times for this issue.</p>}
-          </section>
-          {entry.sections.map((s, i) => (
-            <section key={i} className="issue-section">
-              <h2 className="issue-label">{s.title}</h2>
-              <p>{s.text}</p>
+            <span className="issue-credit">
+              {!focus && !morning?.focus && <>Goal · {entry.goal} · </>}Cover by DayHull ·{" "}
+              {coverName(entry.date)}
+            </span>
+          </div>
+        </header>
+        <div className="issue-body-grid">
+          <Contents parts={parts} page={page} />
+          <div className="issue-main">
+            {focus && <Section entry={entry} part={focus} b={b} />}
+            {morning?.focus && <FocusPart entry={entry} focus={morning.focus} b={b} />}
+            <section id="part-day" className="issue-section k-day">
+              <header className="issue-section-head">
+                <span className="issue-icon">
+                  <SectionIcon kind="day" />
+                </span>
+                <h2>Your day</h2>
+                {schedule.slots.length > 0 && (
+                  <div className="seg" role="group" aria-label="Schedule view">
+                    <button aria-pressed={!dial} onClick={() => change(false)}>
+                      Timeline
+                    </button>
+                    <button aria-pressed={dial} onClick={() => change(true)}>
+                      Dial
+                    </button>
+                  </div>
+                )}
+              </header>
+              {dial ? <DayDial {...schedule} /> : <DayFlow {...schedule} />}
             </section>
-          ))}
-          <nav className="issue-pager" aria-label="Other issues">
-            {older ? (
-              <PagerLink entry={older} dir="older" open={() => b.go("library", older.date)} />
-            ) : (
-              <span />
+            {morning &&
+              structured.map((part) => (
+                <MorningSection key={part.id} entry={entry} part={part} morning={morning} b={b} />
+              ))}
+            {remaining.map((part) => (
+              <Section key={part.id} entry={entry} part={part} b={b} />
+            ))}
+            {asides.length > 0 && (
+              <aside id="part-about" className="issue-about k-about">
+                <span className="issue-icon small">
+                  <SectionIcon kind="about" size={14} />
+                </span>
+                <div>
+                  {asides.map((note, i) => (
+                    <p key={i}>{note}</p>
+                  ))}
+                </div>
+              </aside>
             )}
-            <button className="btn plain" onClick={() => b.go("library")}>
-              All issues
+            <nav className="issue-pager" aria-label="Other issues">
+              {older ? (
+                <PagerLink entry={older} dir="older" open={() => b.go("library", older.date)} />
+              ) : (
+                <span />
+              )}
+              <button className="btn plain" onClick={() => b.go("library")}>
+                All issues
+              </button>
+              {newer ? (
+                <PagerLink entry={newer} dir="newer" open={() => b.go("library", newer.date)} />
+              ) : (
+                <span />
+              )}
+            </nav>
+          </div>
+        </div>
+      </article>
+    </main>
+  );
+}
+
+export function Library({ b, date }: { b: Board; date?: string }) {
+  const page = useReadingPosition(date ? "opening" : "library");
+  const list = sorted(b);
+  if (date) {
+    const i = list.findIndex((e) => e.date === date);
+    if (i < 0)
+      return (
+        <main className="page">
+          <div className="page-inner wide">
+            <button className="back" onClick={() => b.go("library")}>
+              ‹ All issues
             </button>
-            {newer ? (
-              <PagerLink entry={newer} dir="newer" open={() => b.go("library", newer.date)} />
-            ) : (
-              <span />
-            )}
-          </nav>
-        </article>
-      </main>
-    );
+            <p className="team-empty">No issue for this date.</p>
+          </div>
+        </main>
+      );
+    return <Issue key={date} entry={list[i]} older={list[i + 1]} newer={list[i - 1]} b={b} />;
+  }
   const [latest, ...rest] = list;
   const months: [string, BriefEntry[]][] = [];
   for (const b of rest) {
@@ -171,12 +273,13 @@ export function Library({ b, date }: { b: Board; date?: string }) {
     else months.push([month, [b]]);
   }
   return (
-    <main className="page">
+    <main ref={page} className="page">
       <div className="page-inner wide library">
         <header className="page-head">
           <h1>Library</h1>
           <p>
-            <span className="mag-name">{MASTHEAD}</span> · Daily briefs from your planner.
+            <span className="mag-name">{MASTHEAD}</span> · Daily briefs from your planner.{" "}
+            {list.length > 0 && list.length + (list.length === 1 ? " issue." : " issues.")}
           </p>
         </header>
         {!latest ? (
@@ -195,15 +298,15 @@ export function Library({ b, date }: { b: Board; date?: string }) {
               <section key={month} className="mag-month">
                 <h2 className="issue-label">{month}</h2>
                 <ul className="mag-shelf">
-                  {entries.map((b) => (
-                    <li key={b.date}>
+                  {entries.map((item) => (
+                    <li key={item.date}>
                       <button
                         className="mag-shelf-item"
-                        onClick={() => board.go("library", b.date)}
-                        aria-label={`Issue ${b.issue}, ${fullDate(b.date)}`}
+                        onClick={() => b.go("library", item.date)}
+                        aria-label={`Issue ${item.issue}, ${fullDate(item.date)}`}
                       >
-                        <MagCover issue={b.issue} date={b.date} size="shelf" />
-                        <span className="mag-shelf-lead">{b.lead || "A light day."}</span>
+                        <MagCover issue={item.issue} date={item.date} size="shelf" />
+                        <span className="mag-shelf-lead">{item.lead || "A light day."}</span>
                       </button>
                     </li>
                   ))}
@@ -214,84 +317,5 @@ export function Library({ b, date }: { b: Board; date?: string }) {
         )}
       </div>
     </main>
-  );
-}
-
-function Print({ date }: { date: string }) {
-  const id = useId(),
-    n = Number(date.slice(-2));
-  const [sky, haze, middle, water, ink] = [
-    ["#6698b4", "#f4dac2", "#7d9bac", "#6aa6ac", "#18394a"],
-    ["#eda077", "#f9d79c", "#bd7964", "#438897", "#243d55"],
-    ["#7772a5", "#ffc3a5", "#876e90", "#526c8d", "#1b2b48"],
-    ["#609fa6", "#f6d5aa", "#649592", "#5a8b8b", "#163d43"],
-  ][n % 4];
-  const sun = 406 + (n % 5) * 60;
-  return (
-    <svg className="print" viewBox="225 -170 600 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id={id + "sky"} x2="0" y2="1">
-          <stop stopColor={sky} />
-          <stop offset="1" stopColor={haze} />
-        </linearGradient>
-        <linearGradient id={id + "sea"} x2="0" y2="1">
-          <stop stopColor={water} />
-          <stop offset="1" stopColor={ink} />
-        </linearGradient>
-      </defs>
-      <rect y="-175" width="1050" height="445" fill={"url(#" + id + "sky)"} />
-      <circle cx={sun} cy="126" r="79" fill="#fff3cd" />
-      <path
-        fill={haze}
-        opacity=".35"
-        d="M142 83l173-7 46 3-30 4zm473 38 134-12 167 15H563zM29 163l106-19 171 18H39z"
-      />
-      <path
-        fill={middle}
-        opacity=".55"
-        d="M0 265V149l99 30 39-2 197 54 87 4 116-36 58 26 44-1 75 29 141-77 194-39v138z"
-      />
-      <path fill={middle} d="M0 260V196l145 22 82 13 130 27zm548 0 102-17 72-31 63-4 144-57 121-77v195z" />
-      <rect y="260" width="1050" height="376" fill={"url(#" + id + "sea)"} />
-      <path
-        fill={ink}
-        d="M0 290V170l105 38 62 32 155 32-76 9zm1050 27-209-34-72-6 69-22 35 1 101-64 76-20z"
-      />
-      <g stroke={haze} strokeWidth={2} opacity=".2">
-        {Array.from({ length: 60 }, (_, i) => {
-          const left = 184 + ((i * 193) % 650),
-            y = 276 + ((i * 379) % 350);
-          return <path key={i} d={"M" + left + " " + y + " h" + (16 + (i % 7) * 9)} />;
-        })}
-      </g>
-      <g fill="#fbe8bf" opacity=".8">
-        {Array.from({ length: 51 }, (_, i) => (
-          <rect
-            key={i}
-            x={sun - 54 + Math.sin(7 * i) * 47}
-            y={266 + i * 6}
-            width={90 - i * 1.6}
-            height={(i % 3) + 1}
-            rx="2"
-            opacity={1 - i / 53}
-          />
-        ))}
-      </g>
-      <g
-        fill="none"
-        stroke={ink}
-        strokeWidth="3"
-        strokeLinecap="round"
-        transform={"translate(" + (n % 2 ? 325 : 656) + " 34)"}
-      >
-        <path d="M0 0q13-7 23 5 5-12 24-12M59 22q10-7 17 2 4-9 16-11M-22 32q7-4 13 1 4-8 12-8" />
-      </g>
-      <g transform={"translate(" + (n % 2 ? 650 : 420) + " 227) scale(1.33)"}>
-        <path d="M-66 109h125l-22 16h-88z" fill={ink} />
-        <path d="M-49 104 8-11 0 99Z" fill="#fff2d6" />
-        <path d="M14 12q-3 62 33 90l-38-3Z" fill={haze} />
-        <path d="M-80 134h116m-60 6h50" stroke={ink} opacity=".55" strokeWidth="4" />
-      </g>
-    </svg>
   );
 }

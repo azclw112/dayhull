@@ -1,32 +1,14 @@
-import { localDate, type Brief } from "../brief.ts";
-type BriefSlot = NonNullable<Brief["slots"]>[number];
-const clockLabel = (m: number) =>
-  String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
-const minutes = (value: string) => {
-  const [h, m] = value.split(":").map(Number);
-  return h * 60 + m;
-};
-const slotMinutes = (slot: BriefSlot) => {
-  const from = minutes(slot.start);
-  return { from, to: slot.end ? minutes(slot.end) : from };
-};
-const plain = (s: string) => s.trim();
-
-const firstSentence = (what: string) => plain(what).split(/(?<=[.!?])\s/)[0] ?? "";
-
+import { type BriefSlot, clockLabel, firstSentence, schedule, localMinute } from "./briefs/schedule.ts";
 type Placed = { slot: BriefSlot; from: number; to: number; lane: number; n: number };
 
-function place(slots: BriefSlot[]): Placed[] {
+function place(events: ReturnType<typeof schedule>["events"]): Placed[] {
   const ends: number[] = [];
-  return slots
-    .map((slot) => ({ slot, ...slotMinutes(slot) }))
-    .sort((a, b) => a.from - b.from)
-    .map((s, i) => {
-      const free = ends.findIndex((end) => end <= s.from);
-      const lane = free === -1 ? ends.length : free;
-      ends[lane] = Math.max(s.to, s.from + 30);
-      return { ...s, lane, n: i + 1 };
-    });
+  return events.map((s, i) => {
+    const free = ends.findIndex((end) => end <= s.from);
+    const lane = free === -1 ? ends.length : free;
+    ends[lane] = Math.max(s.to, s.from + 30);
+    return { ...s, lane, n: i + 1 };
+  });
 }
 
 const W = 440;
@@ -38,7 +20,8 @@ const RING = 17;
 const HUES = 4;
 
 export function DayDial({ slots, date, now }: { slots: BriefSlot[]; date: string; now: number }) {
-  const placed = place(slots);
+  const { events, booked } = schedule(slots);
+  const placed = place(events);
 
   const first = placed.length ? Math.min(...placed.map((p) => p.from)) : 9 * 60;
   const last = placed.length ? Math.max(...placed.map((p) => p.to)) : 18 * 60;
@@ -54,17 +37,8 @@ export function DayDial({ slots, date, now }: { slots: BriefSlot[]; date: string
     return `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} A ${r} ${r} 0 0 1 ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
   };
   const ticks = Array.from({ length: Math.floor((end - start) / 180) + 1 }, (_, i) => start + i * 180);
-  const nowAt = localDate(now) === date ? new Date(now).getHours() * 60 + new Date(now).getMinutes() : null;
+  const nowAt = localMinute(date, now);
   const sunAt = nowAt !== null && nowAt >= start && nowAt <= end ? nowAt : null;
-  const booked = placed
-    .filter((p) => p.slot.end)
-    .reduce<{ sum: number; until: number }>(
-      ({ sum, until }, p) => ({
-        sum: sum + Math.max(0, p.to - Math.max(p.from, until)),
-        until: Math.max(until, p.to),
-      }),
-      { sum: 0, until: 0 },
-    ).sum;
   const ring = (lane: number) => R - 24 - lane * RING;
 
   return (
@@ -171,7 +145,7 @@ export function DayDial({ slots, date, now }: { slots: BriefSlot[]; date: string
       {placed.length > 0 && (
         <ol className="dial-agenda">
           {placed.map((p, i) => {
-            const rest = plain(p.slot.what).slice(firstSentence(p.slot.what).length).trim();
+            const rest = p.slot.what.trim().slice(firstSentence(p.slot.what).length).trim();
             const live = nowAt !== null && p.from <= nowAt && nowAt < Math.max(p.to, p.from + 1);
             return (
               <li key={i} className={`hue-${i % HUES}${live ? " live" : ""}`}>

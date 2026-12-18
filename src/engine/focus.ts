@@ -1,5 +1,7 @@
 import { latest, type Card, type State } from "../core.ts";
 import { arrival, cardOf, ordered, type Item } from "./judgment.ts";
+import { awayFromDay } from "../quests.ts";
+import { quest } from "./day.ts";
 
 export type Block = { id: number; start: number; end: number };
 
@@ -28,11 +30,13 @@ function pickNow(fitting: Item[], alerts: Set<Item>) {
  * gap without changing the saved order. This projection never moves a card.
  */
 export function focus(s: State, minutes: number, now: number, block?: Block) {
-  const rows = ordered(s, now);
+  // Preserve a running block across the end of the evening, even when the
+  // card would otherwise disappear until the next evening.
+  const activeId = block && block.start <= now && now < block.end ? block.id : undefined;
+  const rows = ordered(s, now).filter((x) => x.card.id === activeId || !awayFromDay(s, x.card, now));
   const blocked = rows.filter((x) => x.blockedBy).map(cardOf);
   const ready = sequence(rows.filter((x) => !x.blockedBy));
-  const active =
-    block && block.start <= now && now < block.end ? ready.find((x) => x.card.id === block.id) : undefined;
+  const active = ready.find((x) => x.card.id === activeId);
   const budget = Number.isFinite(minutes) ? Math.max(0, minutes) : 0;
   const alerts = new Set<Item>();
   const held: Card[] = [];
@@ -74,7 +78,7 @@ export function focus(s: State, minutes: number, now: number, block?: Block) {
       next.push(x.card);
       used += x.minutes;
     }
-    if (!active && !x.urgent && !placed(x.card) && x.effort === "2m") quick.push(x.card);
+    if (!active && !placed(x.card) && quest(s, x.card, now) === "Quick win") quick.push(x.card);
   }
 
   return {

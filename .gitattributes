@@ -1,0 +1,4 @@
+# Embedded documents use byte offsets. Preserve the exact bytes on checkout.
+*.pdf binary
+*.jpg binary
+*.png binary

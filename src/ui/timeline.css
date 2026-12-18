@@ -1,0 +1,67 @@
+.steps-button {
+  color: var(--text-2);
+  font: 500 13px/1.35 var(--font);
+  padding: 5px 8px;
+  white-space: nowrap;
+  border-radius: 8px;
+}
+.steps-button:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.chat-head > .steps-button {
+  margin-left: auto;
+}
+.work-steps {
+  list-style: none;
+  padding: 0 0 0 6px;
+  margin: 20px 0 0;
+}
+.work-steps li {
+  position: relative;
+  border-left: 1px solid var(--line);
+  padding: 0 0 22px 18px;
+  font: 400 14px/1.4 var(--font);
+}
+.work-steps li:last-child {
+  border-color: transparent;
+  padding-bottom: 0;
+}
+.work-steps li::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 6px;
+  border-radius: 100%;
+  height: 7px;
+  width: 7px;
+  background: var(--text-3);
+}
+.work-steps li:last-child::before {
+  background: var(--ok);
+}
+.work-steps li.step-failed::before {
+  background: var(--danger);
+}
+.work-steps b,
+.work-steps span,
+.work-steps small {
+  display: block;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.work-steps b {
+  font-weight: 550;
+}
+.work-steps span,
+.work-steps small {
+  margin-top: 5px;
+  color: var(--text-2);
+}
+.work-steps time {
+  float: right;
+  padding: 0 0 4px 8px;
+  font-size: 12px;
+  color: var(--text-3);
+}

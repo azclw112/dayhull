@@ -1,4 +1,6 @@
-import { addBrief, localDate } from "./brief.ts";
+import { advanceTurns, demoTurn } from "./examples/turns.ts";
+import { seedLibrary } from "./examples/library.ts";
+import { seedShowcase, simulateDiscussions, simulateFollowup } from "./examples/showcase.ts";
 import {
   act,
   ask,
@@ -14,6 +16,8 @@ import {
 } from "./core.ts";
 
 // The offline tour has two explicit planning examples. It never calls a model.
+import { seedAnalytics } from "./examples/analytics.ts";
+import { seedAutopilot } from "./autopilot.ts";
 export const goals = [
   {
     goal: "Get ten pilot teams through their first import.",
@@ -251,52 +255,14 @@ export function demo() {
     id: result.id,
     revision: 1,
     result:
-      "Four of the ten pilots imported at least one file in the last seven days. The report now uses this as the baseline.",
+      "Four of the thirteen pilots imported at least one file in the last seven days. The report now uses this as the baseline.",
   });
   latest(result).finishedAt = Date.now() - 32 * 60000;
   act(s, { op: "seen", id: result.id, revision: 1, seen: true });
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  addBrief(
-    s,
-    {
-      date: localDate(+d),
-      goalVersion: 1,
-      lead: "Watch the first import from a new team’s point of view.",
-      sections: [
-        {
-          title: "What to look for",
-          text: "When people have to leave setup to find an ID, do they manage to come back? Ask Research to check the latest pilot sessions.",
-        },
-      ],
-    },
-    +d,
-  );
-  addBrief(s, {
-    date: localDate(),
-    goalVersion: 1,
-    lead: "One billing field is holding up six teams. You can unblock them before your first call.",
-    slots: [
-      { start: "09:00", end: "10:15", what: "Clear the import blockers" },
-      { start: "11:00", end: "12:00", what: "Pilot interview" },
-      { start: "14:00", end: "15:45", what: "Test the revised setup" },
-      { start: "16:00", what: "Check with Support" },
-    ],
-    sections: [
-      {
-        title: "The one decision",
-        text: "Six of the nine stalled pilots stopped at the company ID field. Product recommends asking for it at checkout. Once you decide, the team can revise the copy.",
-      },
-      {
-        title: "What can wait",
-        text: "Design has two homepage directions. Both are for new visitors, so neither changes this week’s pilot results.",
-      },
-      {
-        title: "How we’ll know",
-        text: "Four teams have imported a file. Ask Data for a fresh count after the next group tries the revised flow.",
-      },
-    ],
-  });
+  seedLibrary(s);
+  seedShowcase(s);
+  seedAnalytics(s);
+  seedAutopilot(s);
   demoRank(s);
   return s;
 }
@@ -321,7 +287,8 @@ export function demoRank(s: State) {
       id: c.id,
       why: a.why,
       tier: i === 0 ? "now" : i < 5 ? "today" : "week",
-      impact: i === 0 ? "high" : i >= 5 ? "low" : "medium",
+      // The reply affects fourteen conversations even when another goal leads.
+      impact: i === 0 || a.key === "support" ? "high" : i >= 5 ? "low" : "medium",
       aligned: i < (k ? 2 : 3),
       verdict: i >= 5 ? "can_wait" : "today",
     };
@@ -332,18 +299,27 @@ export function demoRank(s: State) {
 // Use the real lifecycle for receipts and returns. Each tick is idempotent.
 export function simulate(s: State, now: number) {
   tick(s, now);
+  advanceTurns(s, now);
+  simulateDiscussions(s, now);
   for (const c of s.cards) {
     const r = latest(c),
       a = r.ask;
     const token = { id: c.id, revision: r.revision };
-    if (status(c) === "queued" && now - r.answeredAt! >= 1500) {
+    const turn = demoTurn(s, c.id, r.revision);
+    if (c.stoppedAt !== undefined || turn?.status === "pending") continue;
+    if (status(c) === "queued" && now - (turn?.startedAt ?? r.answeredAt!) >= 1500) {
       deliver(s, c.owner, { ...token, action: "ack" });
       deliver(s, c.owner, {
         ...token,
         action: "progress",
         progress: "Preparing a follow-up based on your answer.",
       });
-    } else if (status(c) === "received" && a.key !== "cohorts" && now - r.receivedAt! >= 2500) {
+    } else if (
+      status(c) === "received" &&
+      (a.key !== "cohorts" || !!c.nudgeAt) &&
+      now - (c.nudgeAt ?? r.receivedAt!) >= 2500
+    ) {
+      if (simulateFollowup(s, c)) continue;
       if (a.key === "import" && r.revision === 1 && r.answer?.action === "choose") {
         const draft =
           r.answer.choice === 1
@@ -374,4 +350,5 @@ export function simulate(s: State, now: number) {
         });
     }
   }
+  advanceTurns(s, now);
 }

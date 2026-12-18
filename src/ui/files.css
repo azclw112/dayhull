@@ -1,0 +1,222 @@
+.file-view {
+  margin: 12px 0;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+.file-scroll {
+  display: block;
+  max-height: 68vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.file-scroll canvas {
+  display: block;
+  margin: auto;
+  height: auto;
+}
+.file-scroll canvas[hidden] {
+  display: none;
+}
+.file-scroll pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  padding: 14px;
+  margin: 0;
+  font: 14px/1.6 var(--font);
+  user-select: text;
+}
+.file-caption,
+.file-tools,
+.file-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.file-caption {
+  font: 500 12px/1.4 var(--font);
+  color: var(--text-2);
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+.file-caption span,
+.file-pending button span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.file-caption a,
+.file-comment {
+  color: var(--text);
+  font-weight: 550;
+}
+.file-comment {
+  padding: 10px 12px;
+}
+.file-comment:hover {
+  text-decoration: underline;
+}
+.file-tools {
+  padding: 6px;
+  gap: 3px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.file-tools i {
+  flex: 1;
+}
+.file-tools span {
+  font-variant-numeric: tabular-nums;
+  padding-inline: 4px;
+}
+.file-tools button {
+  border-radius: 8px;
+  min-height: 29px;
+  min-width: 30px;
+  max-width: 100%;
+  padding: 5px 8px;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+  color: var(--text-2);
+}
+.file-tools button:disabled {
+  opacity: 0.42;
+}
+.file-tools button:hover,
+.file-tools button[aria-pressed="true"],
+.file-add:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.image-zoom {
+  padding: 0;
+  display: block;
+  cursor: zoom-in;
+}
+.image-zoom[title="Fit"] {
+  cursor: zoom-out;
+}
+.image-zoom img,
+.asset video,
+.asset audio {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.asset audio {
+  height: 48px;
+}
+.asset-small .file-scroll {
+  max-height: 42vh;
+}
+.file-pending {
+  flex-wrap: wrap;
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.file-pending button {
+  max-width: 100%;
+  background: var(--fill);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 20px;
+}
+.file-pending .icon {
+  flex-shrink: 0;
+}
+.file-add {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--text-2);
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+}
+input[type="file"][hidden] {
+  display: none !important;
+}
+.file-load,
+.file-error {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.file-error {
+  color: var(--danger);
+  padding: 4px;
+}
+.file-caption .file-open {
+  font-weight: 550;
+  color: var(--text);
+  margin-left: auto;
+  padding: 3px 4px;
+  flex-shrink: 0;
+}
+.file-caption .file-open:hover {
+  text-decoration: underline;
+}
+.modal:has(.file-reader) {
+  width: min(1000px, 96vw);
+  padding: 16px 21px;
+  max-height: 96dvh;
+}
+.modal:has(.file-reader) h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+}
+.file-reader {
+  font: 500 13px/1.4 var(--font);
+  overflow: hidden;
+}
+.file-reader > .file-tools {
+  justify-content: center;
+}
+.file-reader > .file-tools button {
+  font-size: 22px;
+}
+.file-reader .file-scroll {
+  max-height: 70dvh;
+}
+.file-reader .image-zoom[title="Enlarge"] img,
+.file-reader video {
+  max-height: 70dvh;
+  object-fit: contain;
+}
+.version-marker {
+  font: 550 12px/1.5 var(--font);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--text-2);
+  gap: 8px;
+  margin: 12px 0 -7px;
+}
+.version-marker small {
+  font-size: 12px;
+  font-weight: 400;
+}
+@media (max-width: 600px) {
+  .modal:has(.file-reader) {
+    padding: 12px;
+  }
+  .file-reader .file-caption {
+    padding-inline: 3px;
+  }
+  .file-reader .file-tools {
+    padding-inline: 0;
+  }
+}

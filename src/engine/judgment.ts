@@ -20,22 +20,42 @@ export function dates(c: Card) {
 }
 
 // Reserve time for reading the work behind the button, even on a short decision.
-const reviewTerms = /\b(budget|contract|tax|investment|funding|legal)\b|\p{Sc}\s*\d/iu;
+export const reviewTerms =
+  /\b(grant|budget|contract|tax|invoice|investment|funding|legal|loan|payment|proposal|salary|risk|rework)\b|\p{Sc}\s*\d|\d\s*(?:\p{Sc}|EUR\b|USD\b|GBP\b)/iu;
+export function substantial(a: Ask) {
+  const body = a.body;
+  const detail =
+    body.type === "review"
+      ? [body.email?.subject, body.draft]
+      : body.type === "decide"
+        ? body.options.flatMap((o) => [o.label, o.note, o.draft])
+        : [];
+  return a.highStakes || reviewTerms.test([a.title, a.brief, a.question, ...detail].join(" "));
+}
 function sizeOf(a: Ask, rank?: Rank): Ask["effort"] {
   const given = rank?.effort ?? a.effort;
   if (given === "deep") return given;
   const { body } = a;
-  const text =
-    body.type === "review"
-      ? body.draft
-      : body.type === "decide"
-        ? body.options.map((o) => [o.label, o.note].join(" ")).join(" ")
-        : "";
-  const material = a.highStakes || reviewTerms.test([a.title, a.brief, a.question, text].join(" "));
-  if (body.type === "review" && (material || text.length >= 2000 || text.split(/\s+/).length >= 300))
-    return "deep";
-  if (material || text.length > 250 || (body.type === "decide" && body.options.length > 2)) return "15m";
-  return given;
+  const files = (a.files?.length ?? 0) + (a.references?.length ?? 0);
+  const material = substantial(a);
+  if (body.type === "review") {
+    const words = body.draft.trim().split(/\s+/).length;
+    if (body.draft.length >= 2000 || words >= 300) return "deep";
+    if (!body.email) return material || files > 1 ? "deep" : "15m";
+    if (material && (files > 0 || words > 120)) return "deep";
+    if (files || material || words > 120) return "15m";
+    return given;
+  }
+  if (body.type === "decide") {
+    const length = body.options.reduce(
+      (n, o) => n + o.label.length + (o.note?.length ?? 0) + (o.draft?.length ?? 0),
+      0,
+    );
+    const attached = files > 0 || body.options.some((o) => o.file);
+    if (length >= 2000 || (material && (attached || length > 600))) return "deep";
+    if (attached || length > 250 || body.options.length > 2) return "15m";
+  }
+  return material || files ? "15m" : given;
 }
 
 function urgency(c: Card, rank: Rank | undefined, now: number) {

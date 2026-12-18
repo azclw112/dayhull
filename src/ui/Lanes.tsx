@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { latest, status, type Card, type State } from "../core.ts";
+import { awayFromDay } from "../quests.ts";
 import { lanes, later, facts, slips } from "../engine/index.ts";
 import { age, when, type Board } from "./common.tsx";
 import { LaneIcon } from "./icons.tsx";
 import { Row, dropZone, nudge } from "./Rows.tsx";
+import { MissLines, SideLine } from "./today/QuestLines.tsx";
 
 export function Fold({ label, children, run }: { label: string; children: ReactNode; run?: () => void }) {
   const [open, set] = useState(false);
@@ -66,27 +68,32 @@ export function Alerts({ b, items }: { b: Board; items: ReturnType<typeof slips>
 
 export function Lanes({ b, scoped }: { b: Board; scoped: State }) {
   const d = lanes(scoped, b.now);
+  const head = !!d.mainQuest || !!d.dontMiss.length;
+  const quickMinutes = d.quickWins.reduce((sum, c) => sum + facts(c, b.s, b.now).minutes, 0);
   const mine = [...d.priority, ...d.today],
     fresh = [...d.needsYou, ...d.canWait];
   const incoming = fresh.filter((c) => !c.seenAt);
-  const alerts = b.alerts.filter((x) => scoped.cards.includes(x.card));
-  const pending = alerts.filter((x) => ![...mine, ...fresh].includes(x.card));
-  const unread = incoming.length + pending.length;
-  const next = later(scoped, b.now).flatMap((g) => g.cards);
+  const alerts = b.alerts.filter((x) => scoped.cards.includes(x.card) && !awayFromDay(scoped, x.card, b.now));
+  const visible = new Set([d.mainQuest, ...d.dontMiss, ...mine, ...fresh, ...d.quickWins]);
+  const pending = alerts.filter((x) => !visible.has(x.card));
+  const unread = incoming.length;
+  const next = later(scoped, b.now)
+    .flatMap((g) => g.cards)
+    .filter((c) => !visible.has(c) && !awayFromDay(scoped, c, b.now));
   const returns = next.flatMap((c) => (c.snooze ? [c.snooze.until] : [])).sort((a, b) => a - b);
   const size = fresh.length + pending.length;
-  const todayGroup = { label: "Today", cards: mine },
+  const todayGroup = { label: "Today", cards: d.mainQuest ? [d.mainQuest, ...mine] : mine },
     newGroup = { label: "New", cards: fresh };
   const row = (c: Card, picked: boolean) => {
     const f = facts(c, b.s, b.now),
-      move = b.s.moveId === c.id;
+      move = c === d.mainQuest;
     return (
       <Row
         key={c.id}
         b={b}
         c={c}
         group={picked ? todayGroup : newGroup}
-        chip={move ? "Today's move" : d.suggestion === c.id ? "High impact" : (f.urgent ?? undefined)}
+        chip={move ? "Main quest" : d.suggestion === c.id ? "High impact" : (f.urgent ?? undefined)}
         reason={
           move ? (b.s.moveWhy ?? f.why) : d.priority.includes(c) || d.suggestion === c.id ? f.why : undefined
         }
@@ -99,12 +106,28 @@ export function Lanes({ b, scoped }: { b: Board; scoped: State }) {
       <section className="lane widget today-lane" {...dropZone(b, "today")}>
         <h2 className="lane-title">
           <LaneIcon lane="today" />
-          Today <span className="lane-count">{mine.length}</span>
+          Today {mine.length > 0 && <span className="lane-count">{mine.length}</span>}
           <button className="lane-action" aria-label="Keyboard shortcuts" onClick={() => b.show("help")}>
             ?
           </button>
         </h2>
-        {mine.length === 0 ? (
+        {head && (
+          <div className="quest-head">
+            {d.mainQuest && (
+              <>
+                <h3
+                  className="side-label quest-label"
+                  title="The planner’s recommended move for your goal today"
+                >
+                  Main quest
+                </h3>
+                <ul className="rows today-rows">{row(d.mainQuest, true)}</ul>
+              </>
+            )}
+            <MissLines b={b} cards={d.dontMiss} />
+          </div>
+        )}
+        {!mine.length && head ? null : mine.length === 0 ? (
           <p className="lane-empty">
             Pick what you’ll finish today. Drag a card here or press 1 on a row in New.
           </p>
@@ -143,26 +166,30 @@ export function Lanes({ b, scoped }: { b: Board; scoped: State }) {
           </Fold>
         )}
       </section>
-      <div className="lane later-line" {...dropZone(b, "later")}>
-        <button className="later-line-btn" onClick={() => b.go("later")}>
-          <LaneIcon lane="later" />
-          <span className="later-line-title">Later</span>
-          <span className="lane-count">{next.length}</span>
-          <span className="later-line-sum">
-            {returns.length
-              ? "Next return " + when(returns[0])
-              : next.length
-                ? "See what’s set aside"
-                : "Nothing set aside"}
-          </span>
-          <span className="chev">›</span>
-        </button>
+      <div className="day-lines">
+        <div className="lane later-line" {...dropZone(b, "later")}>
+          <button className="later-line-btn" onClick={() => b.go("later")}>
+            <LaneIcon lane="later" />
+            <span className="later-line-title">Later</span>
+            {next.length > 0 && <span className="lane-count">{next.length}</span>}
+            <span className="later-line-sum">
+              {returns.length
+                ? "Next return " + when(returns[0])
+                : next.length
+                  ? "See what’s set aside"
+                  : "Nothing set aside"}
+            </span>
+            <span className="chev">›</span>
+          </button>
+        </div>
+        <SideLine b={b} cards={d.sideQuests} />
       </div>
       <section className="lane widget new-lane" {...dropZone(b, "queue")}>
         <h2 className="lane-title">
           <LaneIcon lane="surfaced" />
-          New <span className="lane-count">{size}</span>
+          New {size > 0 && <span className="lane-count">{size}</span>}
           {unread > 0 && <span className="lane-aside">{unread} unread</span>}
+          {pending.length > 0 && <span className="lane-aside">{pending.length} slipping</span>}
           {incoming.length > 1 && (
             <button
               className="lane-action run-incoming"
@@ -177,7 +204,9 @@ export function Lanes({ b, scoped }: { b: Board; scoped: State }) {
             </button>
           )}
         </h2>
-        {!size && !d.undecided.length && <p className="lane-empty">Nothing new. You’re caught up here.</p>}
+        {!size && !d.undecided.length && !d.quickWins.length && (
+          <p className="lane-empty">Nothing new. You’re caught up here.</p>
+        )}
         {d.needsYou.length + pending.length > 0 && (
           <div className="side-group">
             <h3 className="side-label">
@@ -194,6 +223,24 @@ export function Lanes({ b, scoped }: { b: Board; scoped: State }) {
             </h3>
             <ul className="rows side-rows">{d.canWait.map((c) => row(c, false))}</ul>
           </div>
+        )}
+        {d.quickWins.length > 0 && (
+          <Fold
+            label={
+              d.quickWins.length +
+              (d.quickWins.length === 1 ? " quick win" : " quick wins") +
+              ", about " +
+              quickMinutes +
+              " min"
+            }
+            run={() => b.open(d.quickWins[0], d.quickWins, "Quick wins")}
+          >
+            <ul className="rows side-rows">
+              {d.quickWins.map((c) => (
+                <Row key={c.id} b={b} c={c} group={{ cards: d.quickWins, label: "Quick wins" }} />
+              ))}
+            </ul>
+          </Fold>
         )}
         {d.undecided.length > 0 && (
           <Fold

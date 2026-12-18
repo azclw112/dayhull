@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { api } from "./session.ts";
+import type { Board } from "./common.tsx";
 import { slug } from "../core.ts";
 import { clients, connection, type Client, type Paths } from "../setup.ts";
 
@@ -25,7 +27,7 @@ function Copy({ text, label }: { text: string; label: string }) {
   );
 }
 
-export function Connect() {
+export function Connect({ b }: { b: Board }) {
   const [paths, save] = useState<Paths | null>(null);
   const [failed, fail] = useState(false);
   const [client, choose] = useState<Client>("codex"),
@@ -34,7 +36,7 @@ export function Connect() {
   useEffect(() => {
     if (DEMO) return;
     const ctrl = new AbortController();
-    void fetch("/setup", { headers: { "X-DayHull": "1" }, signal: ctrl.signal })
+    void api("/setup", { signal: ctrl.signal })
       .then(async (res) => {
         if (!res.ok) throw Error();
         save(await res.json());
@@ -57,17 +59,26 @@ export function Connect() {
           Choose Codex, Claude Code, Hermes or a shell worker. Give it the instructions in{" "}
           <code>AGENT.md</code>. Use a different name for each worker.
         </p>
-        <p>After saving a goal on the live board, try a handoff without a model from a second terminal.</p>
-        <Copy text="bun run worker demo sample --wait 120" label="Copy sample command" />
+        <p>
+          Want to see an actual worker resume? Start a disposable local trial from the DayHull folder. It
+          needs no model account.
+        </p>
+        <Copy text="bun run try-resume" label="Copy trial command" />
+        <p>
+          Once your agent is connected, run <code>bun run link-worker</code> and start DayHull with{" "}
+          <code>bun run start --linked</code> to resume a specific session whenever you answer.
+        </p>
       </>
     );
   const valid = slug.safeParse(name).success;
+  const linked = b.routes.find((r) => r.owner === name);
   const recipe = paths && valid && connection(paths, client, name, planner);
   return (
     <>
       <p>
         Run the agent on the same computer and give each worker a distinct name. Use that exact name to assign
-        it work.
+        it work. The setup command registers one worker as <code>dayhull</code>. For multiple workers in one
+        client, use separate client profiles with their own MCP setup.
       </p>
       <div className="seg narrow client-choice">
         {(Object.keys(clients) as Client[]).map((id) => (
@@ -100,8 +111,9 @@ export function Connect() {
       </label>
       {planner && (
         <p className="hint">
-          Only enable this for one trusted planner. It can read every waiting question and draft, suggest
-          priorities and add daily briefs.
+          Only enable this for one trusted planner. It can read all waiting questions and their planning
+          details, suggest priorities and add daily briefs. Email threads and attachments are excluded from
+          planning.
         </p>
       )}
       {recipe && (
@@ -118,11 +130,43 @@ export function Connect() {
           <h3>2 · Give {name} the workflow</h3>
           <p className="hint">Start a fresh session with your agent. Include this with its first task.</p>
           <Copy text={recipe.prompt} label="Copy instructions" />
+          <h3>3 · Resume automatically</h3>
+          <p className="hint">
+            Try a harmless assignment first. Look for actual pickup in Steps.{" "}
+            {client === "claude"
+              ? "Claude Code may need permission to call individual DayHull tools in this profile. "
+              : ""}
+            If pickup is missing, check tool access before retrying.
+          </p>
+          {linked ? (
+            <p className="hint">
+              {name} is linked. Answer a card or send a chat to start a turn.
+              {linked.presets.length > 0 && " Model choices include " + linked.presets.join(", ") + "."}
+            </p>
+          ) : (
+            <>
+              <p className="hint">
+                Run this once in your DayHull folder. Enter <strong>{name}</strong>, the{" "}
+                {client === "writer" ? "stdio" : client} adapter, the existing session ID, executable and
+                trusted project folder. You can add model choices as label=model pairs. Use a separate session
+                for each worker. If you have a separate client profile, supply its directory when prompted.
+              </p>
+              <Copy text="bun run link-worker" label="Copy link command" />
+              <p className="hint">
+                Restart the board with the same data directory and reload this tab. Assignments, answers,
+                nudges, notes and chat messages can start paid turns. Keep your client’s normal approval
+                checks.
+              </p>
+              <Copy text="bun run start --linked" label="Copy start command" />
+            </>
+          )}
         </>
       )}
       <p className="hint">
-        A worker must be running to pick up your answer. If it stops, your answer stays queued for its next
-        check.
+        {b.routes.length
+          ? "Linked workers · " + b.routes.map((r) => r.owner).join(", ")
+          : "No worker sessions are linked. The board saves answers for inbox pickup."}{" "}
+        See docs/resume.md for turn delivery and model presets.
       </p>
     </>
   );

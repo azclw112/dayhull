@@ -1,75 +1,39 @@
+import { DemoShelf } from "./DemoShelf.tsx";
 import { BriefMark } from "./Library.tsx";
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useState } from "react";
+import { reviewOf } from "../metrics.ts";
 import { latest, status, type Card } from "../core.ts";
-import { focus, facts } from "../engine/index.ts";
-import { Avatar, answered, day, labelOf, stateLabel, useBoardSetting, when, type Board } from "./common.tsx";
+import { facts } from "../engine/index.ts";
+import { quest } from "../engine/day.ts";
+import { awayFromDay, isSide, sideQuests } from "../quests.ts";
+import { SideLine } from "./today/QuestLines.tsx";
+import { Avatar, day, labelOf, stateLabel, useBoardSetting, when, type Board } from "./common.tsx";
 import { Lanes } from "./Lanes.tsx";
-import { Focus } from "./Focus.tsx";
+import { Focus, TimerBar } from "./Focus.tsx";
 import { CardPeek } from "./Peek.tsx";
 import { Row, useRowKeys } from "./Rows.tsx";
-import { FilterIcon, SearchIcon, DisplayIcon, CloseIcon } from "./icons.tsx";
-
-const unique = (values: (string | undefined)[]) =>
-  Array.from(new Set(values.filter(Boolean) as string[])).sort();
-type Group = "Priority" | "Owner" | "Area" | "Action";
-const groups: Group[] = ["Priority", "Owner", "Area", "Action"];
-const titleOf = (c: Card, group: Group) =>
-  group === "Owner" ? c.owner : group === "Area" ? latest(c).ask.area || "Other" : labelOf(c);
-
-function Tour({ b }: { b: Board }) {
-  const item = b.s.cards.find((c) => latest(c).ask.key === "import");
-  if (!item || status(item) === "dropped") return null;
-  const phase = status(item);
-  return (
-    <p className="tour-hint">
-      {phase === "finished" ? (
-        <>
-          The worker reported a result.{" "}
-          <button className="link-inline" onClick={() => b.go("review")}>
-            Review the outcome
-          </button>{" "}
-          against the target.
-        </>
-      ) : phase === "waiting" ? (
-        latest(item).revision === 1 ? (
-          <>
-            Try the{" "}
-            <button className="link-inline" onClick={() => b.open(item)}>
-              company ID decision
-            </button>
-            . A simulated worker returns with revised copy.
-          </>
-        ) : (
-          <>
-            The copy is back.{" "}
-            <button className="link-inline" onClick={() => b.open(item)}>
-              Check the revision
-            </button>{" "}
-            against your earlier decision.
-          </>
-        )
-      ) : (
-        <>
-          Follow the handoff in{" "}
-          <button className="link-inline" onClick={() => b.go("team")}>
-            Team
-          </button>
-          . You’ll see the worker’s reply here.
-        </>
-      )}{" "}
-      <button className="link-inline" onClick={() => b.show("goal")}>
-        Switch goals
-      </button>{" "}
-      to compare priorities.
-    </p>
-  );
-}
+import { facets } from "../filing.ts";
+import { ScopeBar, type Display } from "./today/ScopeBar.tsx";
+import {
+  scopeView,
+  asScope,
+  chosen,
+  sorted,
+  dimensions,
+  dueOrder,
+  impactOrder,
+  type Scope,
+} from "./today/scope.ts";
+import { todayPlan, dayStart, placeOnto, type Window } from "./today/plan.ts";
+import { DragDock } from "./today/Drag.tsx";
+import { useCatchUp } from "./today/CatchUp.tsx";
 
 function Returns({ b }: { b: Board }) {
   const returned = b.s.cards.filter(
     (c) =>
       !c.seenAt &&
       c.place !== "later" &&
+      !awayFromDay(b.s, c, b.now) &&
       (status(c) === "finished" || (status(c) === "waiting" && latest(c).revision > 1)),
   );
   returned.sort(
@@ -101,14 +65,13 @@ function Returns({ b }: { b: Board }) {
 }
 
 function WeekLine({ b }: { b: Board }) {
-  const since = b.now - 7 * 86400000;
-  const answers = b.s.cards.flatMap((c) =>
-    c.history.filter((r) => !r.origin && r.answeredAt != null && r.answeredAt >= since),
-  );
-  const rated = answers.filter((r) => r.alignedAtAnswer !== undefined);
-  const count = rated.filter((r) => r.alignedAtAnswer).length;
+  const today = dayStart(b.now);
+  const { answers, putOff, streak } = useMemo(() => reviewOf(b.s, 7), [b.s, b.s.version, today]);
+  const stuck = putOff.find((c) => c.count >= 2);
+  const rated = answers.filter((r) => r.goal !== undefined);
+  const count = rated.filter((r) => r.goal).length;
   const unrated = answers.length - rated.length;
-  const goalsChanged = rated.some((r) => r.goalAtAnswer?.goalVersion !== b.s.goalVersion);
+  const goalsChanged = rated.some((r) => r.round.goalAtAnswer?.goalVersion !== b.s.goalVersion);
   return (
     <button
       className="hero-week"
@@ -133,30 +96,18 @@ function WeekLine({ b }: { b: Board }) {
           "No answers yet"
         )}
       </span>
+      {stuck ? (
+        <span className="hero-week-stuck" title={latest(stuck.card).ask.title}>
+          Put off {stuck.count} times · {latest(stuck.card).ask.title}
+        </span>
+      ) : (
+        streak > 1 && <span>{streak}-day goal streak</span>
+      )}
     </button>
   );
 }
 
 const pastCard = (c: Card) => status(c) === "dropped" || status(c) === "finished";
-function matches(c: Card, query: string) {
-  if (/^#\d+$/.test(query)) return query === "#" + c.id;
-  const terms = [
-    c.owner,
-    "#" + c.id,
-    c.progress,
-    c.dropReason,
-    c.rank?.why,
-    ...(c.notes ?? []).map((n) => n.text),
-  ];
-  for (const r of c.history) {
-    const a = r.ask;
-    terms.push(a.title, a.area, a.question, a.brief, a.why, a.changed, a.unlocks, r.result, answered(r));
-    if (a.body.type === "review") terms.push(a.body.draft);
-    if (a.body.type === "decide") terms.push(...a.body.options.map((o) => o.label));
-  }
-  return terms.some((text) => text?.toLowerCase().includes(query));
-}
-
 function Results({ b, active, past }: { b: Board; active: Card[]; past: Card[] }) {
   if (!active.length && !past.length)
     return (
@@ -186,7 +137,11 @@ function Results({ b, active, past }: { b: Board; active: Card[]; past: Card[] }
                         : c.place === "today"
                           ? "Today"
                           : "New";
-                  const tag = status(c) === "waiting" ? lane : stateLabel(c);
+                  const tag =
+                    status(c) === "waiting"
+                      ? (quest(b.s, c, b.now) ??
+                        (isSide(b.s, c, b.now) && c.place === "queue" ? "Side quest" : lane))
+                      : stateLabel(c);
                   return (
                     <Row
                       key={c.id}
@@ -218,98 +173,40 @@ export function Home({
   changeLayout: (s: "focus" | "lanes") => void;
 }) {
   const { s, now } = b;
-  const [area, select] = useState(""),
-    [owner, worker] = useState(""),
-    [kind, action] = useState(""),
-    [q, search] = useState("");
-  const [panel, set] = useState(""),
-    [group, groupBy] = useState<Group>("Priority"),
-    [unread, filter] = useState(false),
-    [aligned, goalOnly] = useState(false);
-  const [compact, shrink] = useBoardSetting("compact", false),
-    [minutes, budget] = useBoardSetting("minutes", 45);
-  const searchBox = useRef<HTMLInputElement>(null);
-  const active = s.cards.filter((c) => !pastCard(c));
-  const areas = unique(active.map((c) => latest(c).ask.area)),
-    owners = unique(active.map((c) => c.owner));
-  const scoped = !!(area || owner || kind || q.trim() || unread || aligned);
-  const query = q.trim().toLowerCase();
-  const found = (c: Card) => {
-    const a = latest(c).ask;
-    return (
-      (!area || a.area === area) &&
-      (!owner || owner === c.owner) &&
-      (!kind || kind === labelOf(c)) &&
-      (!unread || !c.seenAt) &&
-      (!aligned || facts(c, s, now).aligned) &&
-      (!query || matches(c, query))
-    );
-  };
-  const filtered = scoped ? active.filter(found) : active;
-  const past = query ? s.cards.filter((c) => pastCard(c) && found(c)) : [];
-  function clear() {
-    select("");
-    worker("");
-    action("");
-    search("");
-    filter(false);
-    goalOnly(false);
-  }
-  function toggle(name: string) {
-    if (panel === "search") search("");
-    set(panel === name ? "" : name);
-  }
+  const [initial, save] = useBoardSetting<Scope>("today.default", {});
+  const [scope, setScope] = useState<Scope>(() => asScope(initial));
+  const [q, search] = useState("");
+  const [display, displayAs] = useState<Display>({ group: "Priority", sort: "Priority" });
+  const [compact, shrink] = useBoardSetting("compact", false);
+  const [minutes, budget] = useBoardSetting("minutes", 45);
+  const [availability, setAvailability] = useBoardSetting<{ day: number; windows: Window[] } | null>(
+    "today.windows",
+    null,
+  );
+  const dayKey = dayStart(now);
+  const windows =
+    availability?.day === dayKey && Array.isArray(availability.windows) ? availability.windows : undefined;
   const running = !!b.timer && !b.timer.pausedAt;
   const mode = running ? "focus" : layout;
-  const subset = running ? s : { ...s, cards: filtered };
-  const plan = focus(subset, minutes, now, running ? b.timer! : undefined);
-  const date = new Date(now),
-    hour = date.getHours();
+  const query = running ? "" : q.trim().toLowerCase();
+  const view = scopeView(s, now, running ? {} : scope, query);
+  const { active: filtered, past } = view;
+  const scoped = !!(chosen(scope).length || query);
+  const active = s.cards.filter((c) => !pastCard(c));
+  const subset = { ...s, cards: filtered };
+  const plan =
+    mode === "focus" && !query
+      ? todayPlan(s, filtered, now, minutes, windows, running ? b.timer! : undefined)
+      : null;
+  const catchUp = useCatchUp(b, visible, plan?.held ?? []);
+  const hour = new Date(now).getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const filterCount = [owner, kind, unread, aligned].filter(Boolean).length;
-  const count = (a: string) =>
-    active.filter(
-      (c) => (!a || latest(c).ask.area === a) && status(c) === "waiting" && c.place !== "later" && !c.snooze,
-    ).length;
-  useRowKeys(b, mode === "focus" && !query ? plan.order : [], visible);
-  useEffect(() => {
-    if (!visible || running) return;
-    function onKey(e: KeyboardEvent) {
-      if (
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        e.defaultPrevented ||
-        document.querySelector("dialog[open],.quick-menu")
-      )
-        return;
-      if (e.key === "Escape") {
-        set("");
-        search("");
-        return;
-      }
-      if ((e.target as Element)?.closest?.("input,textarea,select,dialog")) return;
-      if (e.key === "/") {
-        e.preventDefault();
-        set("search");
-        searchBox.current?.focus();
-      }
-      if (e.key === "v") toggle("display");
-      if (e.key === "f") toggle("filter");
-      if (["[", "]"].includes(e.key)) {
-        const choices = ["", ...areas];
-        select(choices[(choices.indexOf(area) + (e.key === "[" ? -1 : 1) + choices.length) % choices.length]);
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  });
-  useEffect(() => {
-    if (running) {
-      clear();
-      set("");
-    }
-  }, [running]);
+  function reorder(c: Card, onto: number) {
+    if (!plan || running) return;
+    const pos = placeOnto(plan, c.id, onto);
+    if (pos !== null) b.pin(c, pos);
+  }
+  useRowKeys(b, plan && !running ? reorder : undefined, visible);
   return (
     <main className={"page home" + (compact ? " compact" : "") + (mode === "focus" ? " focus-layout" : "")}>
       <div className="home-inner">
@@ -317,22 +214,34 @@ export function Home({
           <div className="hero-main">
             <p className="hero-date">{day(now)}</p>
             <h1>{greeting}</h1>
-            <button className="hero-goal" onClick={() => b.show("goal")} title="Edit goal">
-              <span className="hero-goal-text">{s.goal || "Set your first goal"}</span>
-              {s.goalStale && <span className="hero-goal-chip">Review due</span>}
+            <button
+              className="hero-goal"
+              onClick={() => b.show("goal")}
+              title={s.goalStale ? "Review goal" : "Edit goal"}
+            >
+              <span className="hero-goal-line">
+                <span className="hero-goal-text">{s.goal || "Set your first goal"}</span>
+                {s.goalStale && <span className="hero-goal-chip">Review due</span>}
+              </span>
+              {s.goalFocus && (
+                <span className="goal-now">
+                  <span className="goal-now-label">Right now{s.goalStale ? " · paused" : ""}</span>
+                  {s.goalFocus}
+                </span>
+              )}
             </button>
             {s.goal && <WeekLine b={b} />}
           </div>
           {!running && !query && <BriefMark b={b} />}
           {active.length > 0 && !running && !query && (
-            <div className="seg" aria-label="Layout">
+            <div className="seg" role="group" aria-label="Layout">
               {(["lanes", "focus"] as const).map((x) => (
                 <button
                   key={x}
                   aria-pressed={mode === x}
                   onClick={() => {
                     changeLayout(x);
-                    groupBy("Priority");
+                    displayAs({ group: "Priority", sort: "Priority" });
                   }}
                 >
                   {x === "lanes" ? "Lanes" : "Focus"}
@@ -341,211 +250,87 @@ export function Home({
             </div>
           )}
         </header>
-        {!running && !scoped && <Returns b={b} />}
+        {DEMO && !running && !query && <DemoShelf b={b} />}
+        {mode === "lanes" && !scoped && <Returns b={b} />}
+        {b.timer?.pausedAt && !plan && <TimerBar b={b} held={[]} />}
         {!s.goal || !s.cards.length ? (
-          <section className="welcome">
-            <h2>{s.goal ? "Bring in your agents" : "What would make today count?"}</h2>
-            <p>
-              {s.goal
-                ? "Connect a worker or try a real handoff from a second terminal. The board updates as soon as a card arrives."
-                : "Give your agents an outcome to aim for. When they need you, they’ll bring back a question, a recommendation and what depends on your answer."}
-            </p>
-            {s.goal && <code className="snippet">bun run worker demo sample --wait 120</code>}
-            <div className="buttons">
-              <button className="btn primary" onClick={() => b.show(s.goal ? "connect" : "goal")}>
-                {s.goal ? "Connect an agent" : "Set goal"}
-              </button>
-              {!DEMO && (
-                <a className="btn plain" href="/demo" target="_blank" rel="noopener">
-                  Explore the demo ↗
-                </a>
-              )}
-            </div>
-          </section>
+          <Welcome b={b} />
         ) : (
           <>
             {!running && (
-              <div className="scope-bar">
-                <div className="scope-head">
-                  <div className="scope-tabs" role="tablist" aria-label="Areas">
-                    {["", ...areas].map((a) => (
-                      <span key={a} className={"scope-tab" + (area === a ? " on" : "")}>
-                        <button role="tab" aria-selected={area === a} onClick={() => select(a)}>
-                          {a || "All"} <span className="scope-count">{count(a)}</span>
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="scope-tools">
-                    <button
-                      className="scope-icon"
-                      aria-label="Search"
-                      title="Search (/)"
-                      aria-expanded={panel === "search"}
-                      onClick={() => toggle("search")}
-                    >
-                      <SearchIcon />
-                    </button>
-                    <button
-                      className={"scope-icon" + (filterCount ? " on" : "")}
-                      aria-label="Filters"
-                      title="Filters (f)"
-                      aria-expanded={panel === "filter"}
-                      onClick={() => toggle("filter")}
-                    >
-                      <FilterIcon />
-                      {!!filterCount && <span className="scope-count">{filterCount}</span>}
-                    </button>
-                    <button
-                      className="scope-icon"
-                      aria-label="Display"
-                      title="Display (v)"
-                      aria-expanded={panel === "display"}
-                      onClick={() => toggle("display")}
-                    >
-                      <DisplayIcon />
-                    </button>
-                  </div>
-                </div>
-                {panel === "search" && (
-                  <div className="filters-line">
-                    <input
-                      ref={searchBox}
-                      autoFocus
-                      className="scope-search"
-                      placeholder="Search titles, notes, results or #123"
-                      aria-label="Search cards"
-                      value={q}
-                      onChange={(e) => search(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (!query || e.nativeEvent.isComposing) return;
-                        const cards = filtered.length ? filtered : past;
-                        if (!cards.length) return;
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          b.open(cards[0], cards, filtered.length ? "Active" : "Past");
-                        }
-                        if (e.key === "ArrowDown") {
-                          e.preventDefault();
-                          e.currentTarget
-                            .closest(".home")
-                            ?.querySelector<HTMLElement>("[data-open]")
-                            ?.focus();
-                        }
-                      }}
-                    />
-                    <button className="scope-icon" aria-label="Close search" onClick={() => toggle("search")}>
-                      <CloseIcon />
-                    </button>
-                  </div>
-                )}
-                {panel === "filter" && (
-                  <div className="filters-line">
-                    <label>
-                      Agent{" "}
-                      <select value={owner} onChange={(e) => worker(e.target.value)}>
-                        <option value="">All</option>
-                        {owners.map((w) => (
-                          <option key={w}>{w}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Action{" "}
-                      <select value={kind} onChange={(e) => action(e.target.value)}>
-                        <option value="">All</option>
-                        {["Decide", "Review", "Provide"].map((k) => (
-                          <option key={k}>{k}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <input type="checkbox" checked={unread} onChange={(e) => filter(e.target.checked)} />{" "}
-                      Unread
-                    </label>
-                    <label>
-                      <input type="checkbox" checked={aligned} onChange={(e) => goalOnly(e.target.checked)} />{" "}
-                      Moves the goal
-                    </label>
-                    <button className="btn plain" onClick={clear}>
-                      Clear
-                    </button>
-                  </div>
-                )}
-                {panel === "display" && (
-                  <div className="filters-line">
-                    <label>
-                      Group by{" "}
-                      <select
-                        value={group}
-                        onChange={(e) => {
-                          groupBy(e.target.value as Group);
-                          changeLayout("lanes");
-                        }}
-                      >
-                        {groups.map((g) => (
-                          <option key={g}>{g}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <input type="checkbox" checked={compact} onChange={(e) => shrink(e.target.checked)} />{" "}
-                      Compact rows
-                    </label>
-                    <button className="btn plain" onClick={() => b.show("help")}>
-                      Keyboard shortcuts
-                    </button>
-                  </div>
-                )}
-                {scoped && (
-                  <div className="filters-line">
-                    <span role="status">
-                      {[
-                        query
-                          ? filtered.length +
-                            past.length +
-                            " " +
-                            (filtered.length + past.length === 1 ? "match" : "matches")
-                          : filtered.length + " open",
-                        area,
-                        owner,
-                        kind,
-                        aligned ? "On goal" : "",
-                        unread ? "Unread" : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                    <button className="link-inline" onClick={clear}>
-                      Clear filters
-                    </button>
-                  </div>
-                )}
-              </div>
+              <ScopeBar
+                b={b}
+                visible={visible}
+                scope={scope}
+                setScope={setScope}
+                q={q}
+                search={search}
+                view={view}
+                display={display}
+                setDisplay={(d) => {
+                  displayAs(d);
+                  changeLayout("lanes");
+                }}
+                compact={compact}
+                shrink={shrink}
+                save={save}
+                hasDefault={!!chosen(asScope(initial)).length}
+              />
             )}
-            {query && !running ? (
+            {query ? (
               <Results b={b} active={filtered} past={past} />
-            ) : mode === "focus" ? (
-              <Focus b={b} scoped={subset.cards} plan={plan} minutes={minutes} setMinutes={budget} />
-            ) : group === "Priority" ? (
+            ) : plan ? (
+              <Focus
+                b={b}
+                scoped={filtered}
+                plan={plan}
+                minutes={minutes}
+                setMinutes={budget}
+                windows={windows}
+                setWindows={(w) => setAvailability(w ? { day: dayKey, windows: w } : null)}
+                reorder={reorder}
+                catchUp={catchUp}
+                filtered={scoped}
+              />
+            ) : display.group === "Priority" && display.sort === "Priority" ? (
               <Lanes b={b} scoped={subset} />
             ) : (
-              <Grouped b={b} cards={filtered} group={group} />
+              <Grouped b={b} cards={filtered} display={display} />
             )}
-            {DEMO && !running && !query && <Tour b={b} />}
           </>
         )}
       </div>
+      {visible && !running && <DragDock b={b} />}
       {visible && <CardPeek asks={query ? s.cards : active} />}
     </main>
   );
 }
-function Grouped({ cards, group, b }: { cards: Card[]; group: Group; b: Board }) {
-  const shown = cards.filter((c) => status(c) === "waiting" && c.place !== "later" && !c.snooze);
+
+function Grouped({ cards, display: { group, sort }, b }: { cards: Card[]; display: Display; b: Board }) {
+  const shown = sorted(b.s, cards, b.now, sort);
+  const groups = new Map<string, Card[]>();
+  for (const c of shown) {
+    const { area, stream, matter } = facets(c);
+    const row = dimensions(c, b.s, b.now);
+    const label = {
+      Area: area || "Unfiled",
+      Owner: c.owner,
+      Action: labelOf(c),
+      Stream: stream || "No stream",
+      Matter: matter || "No matter",
+      Impact: row.impact[0],
+      Deadline: row.due[0],
+      Priority: sort,
+    }[group];
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label)!.push(c);
+  }
+  const order = group === "Deadline" ? dueOrder : group === "Impact" ? impactOrder : null;
+  const labels = [...groups.keys()].sort(order ? (a, b) => order.indexOf(a) - order.indexOf(b) : undefined);
   return (
     <>
-      {unique(shown.map((c) => titleOf(c, group))).map((label) => {
-        const rows = shown.filter((c) => titleOf(c, group) === label);
+      {labels.map((label) => {
+        const rows = groups.get(label)!;
         return (
           <section className="group" key={label}>
             <h2 className="group-label">
@@ -559,7 +344,14 @@ function Grouped({ cards, group, b }: { cards: Card[]; group: Group; b: Board })
                   b={b}
                   c={c}
                   group={{ label, cards: rows }}
-                  chip={c.place !== "queue" ? "Today" : (facts(c, b.s, b.now).urgent ?? undefined)}
+                  chip={
+                    quest(b.s, c, b.now) ??
+                    (c.place === "first"
+                      ? "First"
+                      : c.place === "today"
+                        ? "Today"
+                        : (facts(c, b.s, b.now).urgent ?? undefined))
+                  }
                 />
               ))}
             </ul>
@@ -570,6 +362,82 @@ function Grouped({ cards, group, b }: { cards: Card[]; group: Group; b: Board })
       <button className="lane-more" onClick={() => b.go("later")}>
         See Later →
       </button>
+      <SideLine b={b} cards={sideQuests({ ...b.s, cards }, b.now)} />
     </>
+  );
+}
+
+function Welcome({ b }: { b: Board }) {
+  const needsGoal = !b.s.goal || b.s.goalStale;
+  const linked = b.routes.map((r) => r.owner);
+  const ready = linked.length > 0;
+  const title = needsGoal
+    ? b.s.goalStale
+      ? "Is this goal still right?"
+      : "What would make today count?"
+    : ready
+      ? "Hand off your first task"
+      : "Bring in your agents";
+  const action = needsGoal
+    ? b.s.goalStale
+      ? "Review goal"
+      : "Set goal"
+    : ready
+      ? "New task"
+      : "Connect an agent";
+  return (
+    <section className="welcome">
+      <h2>{title}</h2>
+      {needsGoal ? (
+        <p>
+          Give your agents an outcome to aim for. When they need you, they’ll bring back a question, a
+          recommendation and what depends on your answer.
+        </p>
+      ) : ready ? (
+        <>
+          <p>Linked · {linked.join(", ")}</p>
+          <p>
+            Start with a small task. When an agent needs a decision, it will appear here. Your answer resumes
+            that session. Open Steps on the card to check pickup.
+          </p>
+        </>
+      ) : (
+        <p>
+          Connect an agent on this computer and link its session. When you answer a question here, DayHull can
+          start the next turn for you.
+        </p>
+      )}
+      <div className="buttons">
+        <button
+          className="btn primary"
+          onClick={() => b.show(needsGoal ? "goal" : ready ? "task" : "connect")}
+        >
+          {action}
+        </button>
+        {!needsGoal && ready && (
+          <button
+            className="btn secondary"
+            onClick={() => b.panel({ to: linked.length === 1 ? linked[0] : "" })}
+          >
+            New chat
+          </button>
+        )}
+        {!DEMO && (
+          <a className="btn plain" href="/demo" target="_blank" rel="noopener">
+            Explore the demo ↗
+          </a>
+        )}
+      </div>
+      {!DEMO && !needsGoal && !ready && (
+        <details className="try-local">
+          <summary>Try automatic resume without a model</summary>
+          <p>
+            In another terminal, run this from your DayHull folder. Open the new address it prints. A
+            temporary board and scripted worker will take you through a decision and a revision.
+          </p>
+          <code className="snippet">bun run try-resume</code>
+        </details>
+      )}
+    </section>
   );
 }

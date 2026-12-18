@@ -1,0 +1,219 @@
+.usage {
+  --u-hot: var(--late);
+}
+
+.u-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.usage .seg.small button {
+  min-height: 24px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.usage .r-meters li > button {
+  grid-template-columns: min(40%, 150px) 1fr 52px;
+}
+.usage .r-panel .r-key {
+  margin-top: 14px;
+}
+
+.u-sub {
+  margin-top: 28px;
+}
+.u-error {
+  margin: -2px 6px 14px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--caution);
+}
+.u-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+}
+.u-limit {
+  animation: pop 480ms var(--ease) both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+.u-limit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.u-limit-value {
+  font: 700 30px/1.1 var(--display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.u-limit-value small {
+  font: 500 14px var(--font);
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+.u-limit.hot .u-limit-value {
+  color: var(--u-hot);
+}
+.u-track {
+  position: relative;
+  height: 12px;
+  margin: 12px 0 10px;
+  border-radius: 6px;
+  background: var(--fill-soft);
+}
+.u-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: var(--r-goal);
+  transform-origin: left;
+  animation: r-widen 700ms var(--ease) both;
+}
+.u-limit.hot .u-fill {
+  background: var(--u-hot);
+}
+.u-even {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text);
+  opacity: 0.55;
+}
+.u-limit-line,
+.u-limit-pace {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.u-limit-pace {
+  font-weight: 600;
+  color: var(--text);
+}
+.u-limit-pace.hot {
+  color: var(--u-hot);
+}
+.u-burn {
+  margin-top: 12px;
+}
+.u-burn svg[role="slider"] {
+  cursor: crosshair;
+}
+.u-burn svg:focus-visible {
+  outline: 2px solid var(--r-goal);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.u-line {
+  fill: none;
+  stroke: var(--r-goal);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.u-limit.hot .u-line {
+  stroke: var(--u-hot);
+}
+.u-even-line {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+  opacity: 0.7;
+}
+.u-ahead {
+  stroke: var(--r-goal);
+  stroke-width: 1.75;
+  stroke-dasharray: 5 4;
+  opacity: 0.8;
+}
+.u-ahead.hot {
+  stroke: var(--u-hot);
+}
+.u-now {
+  fill: var(--surface);
+  stroke: var(--r-goal);
+  stroke-width: 2;
+}
+.u-limit.hot .u-now {
+  stroke: var(--u-hot);
+}
+.u-out {
+  fill: var(--u-hot);
+}
+.u-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 14px 6px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+.u-row .r-row-main {
+  cursor: default;
+}
+.u-row button.r-row-main {
+  cursor: pointer;
+}
+.u-amount {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 0 16px 0 8px;
+}
+.u-amount b {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.u-amount small {
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 899px) {
+  .usage .r-meters li > button {
+    grid-template-columns: 96px 1fr 48px;
+  }
+  .u-limits {
+    grid-template-columns: 1fr;
+  }
+}
+.usage .u-limit-head {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.usage .u-limit-value {
+  white-space: nowrap;
+}
+.usage .u-limit-value small {
+  color: var(--text-2);
+}
+.usage .u-burn .r-tip {
+  top: 0;
+}
+.usage .u-amount small {
+  color: var(--text-2);
+}
+@media (max-width: 480px) {
+  .usage .u-amount {
+    padding: 0 10px 0 2px;
+  }
+  .usage .r-row-meta {
+    font-size: 12px;
+  }
+}

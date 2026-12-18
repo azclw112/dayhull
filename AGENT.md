@@ -10,7 +10,11 @@ Run the board and worker under the same local account and use the same absolute 
 
 For clients that support skills, the optional [DayHull skill](skills/dayhull/SKILL.md) contains a shorter version of these instructions for a connected worker.
 
-## Try one handoff without a model
+## Try a handoff without a model
+
+Run `bun run try-resume` for a [disposable end-to-end trial](docs/trial.md). It starts a worker from a stopped state when you answer. For real client sessions, follow [automatic resume](docs/resume.md). The optional [Autopilot](docs/autopilot.md) settings tell a worker when the human wants to review a repeated task.
+
+### Test an already-running worker
 
 1. Start the live board with `bun run start`, open the printed address and set a goal.
 2. In another terminal in the checkout, run `bun run worker demo sample --wait 120`.
@@ -20,7 +24,11 @@ If the command returns early, repeat it after answering. The same worker and goa
 
 ## Worker instructions
 
-At the start of a task and when resuming, read `dayhull_context` and `dayhull_inbox`. Check the goal, its target and the latest `goalVersion`. If no goal exists, the person sets one on the board. If `goalStale` is true, avoid prioritizing from the old goal until the person confirms it. Keep real deadlines visible.
+For a **linked delivery**, call `dayhull_context` with its `deliveryId` first. Require an exact match for owner, event and target. On a mismatch, error or missing tool, stop. The shell equivalent is `bun run worker writer context --delivery UUID`. Treat the delivery as a reference to existing work. Read the indicated card and revision with `dayhull_inbox` or the indicated chat with `dayhull_chat`. Do not select another task or repeat a completed action.
+
+For a **normal start**, read `dayhull_context` and `dayhull_inbox`. Also check `dayhull_chat` for unanswered messages. Check the goal, its target, the optional short-term focus (`goalFocus`) and the latest `goalVersion`. If no goal exists, the person sets one on the board. If `goalStale` is true, avoid prioritizing from the old goal until the person confirms it. Keep real deadlines visible.
+
+Leave stopped work alone. A direct inbox lookup for a stopped card returns its identifiers, `status: "stopped"` and `stoppedAt` without the round. Stop if delivery verification expires. Stopped chat requests leave the worker's inbox until an explicit retry. A new message can still arrive on the same thread.
 
 Human assignments come straight to the named worker as `queued` cards with `round.origin` equal to `assignment`. Read the title in `round.ask.title` and the request in `round.answer.text`. Use the same receipt and completion process as for answers.
 
@@ -51,16 +59,16 @@ Call `dayhull_ask` with a stable task key and the current goal version. For exam
 }
 ```
 
-- A `decide` card takes 2–5 options. Recommendations and answers count from 1 in the original order. Other bodies are `{"type":"review","draft":"Inline text to check"}` and `{"type":"provide"}`.
+- A `decide` card takes 2–8 options. Set `compare: true` to invite inspection, choosing a favorite or another round. Recommendations and answers count from 1 in the original order. Other bodies are `{"type":"review","draft":"Inline text to check"}` and `{"type":"provide"}`.
 - Use `impact` of `high`, `medium` or `low`. Set `aligned` only for a credible link to the current goal. Estimate remaining human effort including reading and checking as `2m`, `15m` or `deep`.
-- Optional fields include `area`, `brief`, `unlocks`, `highStakes` and up to eight `evidence` entries with `source` and `finding`. Include real dates only. `answerBy` is when you need input and `due` is the deadline for the work. Use ISO timestamps with a UTC offset or Z. Stored card times are milliseconds since the Unix epoch.
+- Optional fields include `area`, `stream`, `matter`, `brief`, `unlocks`, `highStakes` and up to eight `evidence` entries with `source` and `finding`. Include real dates only. `answerBy` is when you need input and `due` is the deadline for the work. Use ISO timestamps with a UTC offset or Z. Stored card times are milliseconds since the Unix epoch.
 - Keep the returned `id`, `revision` and `key`. If delivery is uncertain, read the inbox first. Identical retries return the same card while that round is current.
 
 ### Pick up work
 
 If the user is present, add `waitSeconds` from 1 to 20 to `dayhull_ask` to receive the card in the same call. Without a wait, the call returns a receipt. Read `dayhull_inbox` for the latest rounds on active cards. Pass `{"id":1,"revision":1,"waitSeconds":20}` for a specific round, including earlier rounds. For incoming assignments, omit the id and revision.
 
-A bounded wait can return on timeout, a note, a nudge or a change in status. Inspect the returned card. When you have other work, check the inbox between tasks. Otherwise leave a checkpoint and read it again when the host resumes. DayHull cannot restart a stopped worker. Avoid continuous tool calls.
+A bounded wait can return on timeout, a note, a nudge or a change in status. Inspect the returned card. When you have other work, check the inbox between tasks. Otherwise leave a checkpoint. With [a linked session](docs/resume.md), an answer launches a new turn if another worker has not already acknowledged it. With an unlinked session, read the inbox again when your host next runs. Avoid continuous polling. If you receive a new answer or assignment delivery that is already `received` on first pickup, another worker got there first. Stop and verify before continuing. A `note` or `nudge` can intentionally target work already received.
 
 | Status | What to do |
 | --- | --- |
@@ -81,9 +89,17 @@ Only report what you actually did. A progress update may include `checkAt` as an
 
 If a new decision is required after acknowledging, call `dayhull_ask` again with the same key, `previousRevision`, the latest `goalVersion`, a complete question and `changed` explaining what is different. This keeps both rounds together. Refresh the inbox on any revision conflict.
 
+## Other tools
+
+- `dayhull_file` registers bytes or reads an attachment by ID. Attach its manifest to a question, a comparison or a chat message. Check the digest after assembling chunks.
+- `dayhull_chat` lists open chats with no arguments, reads one with `chatId`, or replies to one specific unanswered message with `chatId`, `replyTo`, `key` and `text`. A linked chat delivery uses its delivery ID as the reply key. Replies can include files or options.
+- `dayhull_usage` accepts measured increments with a unique ID and optional limit information. Skip it if your host supplies no reliable measurements.
+
+The [review and messaging guide](docs/reviews.md) gives working examples. Pay attention to `round.answer.edited`, `files`, `fromChoice` and `variations` when present. On an email review, the edited text and subject supersede the prepared draft. An approval returns the draft to you. Sending mail requires separate authority.
+
 ## Shell equivalent
 
-The CLI reads one JSON object from standard input for ask, update, rank and brief. The [planner guide](PLANNER.md) covers ranking and daily briefings. It prints JSON on standard output and reports errors on standard error with a nonzero exit. These commands use the example above saved as `question.json`. Substitute the returned card numbers.
+The CLI reads one JSON object from standard input for ask, update, chat, usage, rank and brief. The [planner guide](PLANNER.md) covers ranking and daily briefings. It prints JSON on standard output and reports errors on standard error with a nonzero exit. These commands use the example above saved as `question.json`. Substitute the returned card numbers.
 
 ```sh
 bun run worker writer context

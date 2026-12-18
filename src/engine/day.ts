@@ -1,4 +1,5 @@
-import type { Card, State } from "../core.ts";
+import { status, type Card, type State } from "../core.ts";
+import { awayFromDay, dontMiss, isQuickWin, sideQuests } from "../quests.ts";
 import { arrival, cardOf, currentPlan, ordered, withAgent, type Item } from "./judgment.ts";
 
 const newest = (a: Card, b: Card) => arrival(b) - arrival(a) || b.id - a.id;
@@ -11,9 +12,44 @@ function needsToday({ urgent, rank, impact, aligned, dueSoon }: Item) {
   return rank.tier === "now" || rank.tier === "today";
 }
 
-/** Only human choices go in Today. Automatic priority fills spare places within Today. */
+/** A recommendation is a view over the saved queue. It never relocates a card. */
+export function quest(s: State, card: Card, now: number) {
+  if (status(card) !== "waiting" || card.snooze) return;
+  const live = currentPlan(s, now);
+  if (card.id === s.moveId && live && !card.rank?.blockedBy && card.place !== "later") return "Main quest";
+  if (card.place === "today" || card.place === "first") return;
+  if (dontMiss(s, card, now)) return "Don't miss";
+  if (
+    card.place !== "later" &&
+    !(live && card.rank?.blockedBy) &&
+    !awayFromDay(s, card, now) &&
+    isQuickWin(s, card, now)
+  )
+    return "Quick win";
+}
+
+/** The Today badge and unfiltered list count the same waiting cards, including
+ * protected dates that can surface from Later without moving the card. */
+export function visibleToday(s: State, card: Card, now: number) {
+  return (
+    status(card) === "waiting" &&
+    !card.snooze &&
+    !awayFromDay(s, card, now) &&
+    (card.place !== "later" || quest(s, card, now) === "Don't miss")
+  );
+}
+
+/** Automatic priority fills spare places among the user's picks. Every other
+ * visible question has one home, even when it fits multiple categories. */
 export function lanes(s: State, now: number) {
-  const rows = ordered(s, now);
+  const labels = new Map(s.cards.map((c) => [c, quest(s, c, now)]));
+  const mainQuest = s.cards.find((c) => labels.get(c) === "Main quest") ?? null;
+  const missed = s.cards.filter((c) => labels.get(c) === "Don't miss");
+  const sides = sideQuests(s, now).filter((c) => c !== mainQuest);
+  const all = ordered(s, now);
+  const rows = all.filter((x) => !labels.get(x.card) && !awayFromDay(s, x.card, now));
+  const wins = all.filter((x) => labels.get(x.card) === "Quick win").map(cardOf);
+  const quickWins = [...wins.filter((c) => !c.seenAt).sort(newest), ...wins.filter((c) => c.seenAt != null)];
   const priority = rows.filter((x) => x.card.place === "first").map(cardOf);
   const picked = rows.filter((x) => x.card.place === "today");
   const auto = picked
@@ -23,12 +59,11 @@ export function lanes(s: State, now: number) {
   const first = new Set(priority);
   const today = picked.map(cardOf).filter((c) => !first.has(c));
 
-  const move = currentPlan(s, now) ? s.moveId : undefined;
   // One high-impact ask can lead without a planner when it serves the current goal.
   // Never reuse an old assessment or displace an imminent deadline.
   const queue = rows.filter((x) => x.card.place === "queue");
   const suggestion =
-    !move && !queue.some((x) => x.rank || x.urgent || Number.isFinite(x.dueSoon))
+    !mainQuest && !missed.length && !queue.some((x) => x.rank || x.urgent || Number.isFinite(x.dueSoon))
       ? queue.find((x) => x.aligned && x.impact === "high" && !x.card.seenAt)?.card.id
       : undefined;
   const lead: Card[] = [],
@@ -39,11 +74,15 @@ export function lanes(s: State, now: number) {
   for (const row of rows) {
     const { card } = row;
     if (card.place !== "queue") continue;
-    if (card.id === move || card.id === suggestion) lead.push(card);
+    if (card.id === suggestion) lead.push(card);
     else if (needsToday(row)) (card.seenAt == null ? fresh : seen).push(card);
     else (card.seenAt == null ? canWait : undecided).push(card);
   }
   return {
+    mainQuest,
+    dontMiss: missed,
+    quickWins,
+    sideQuests: sides,
     suggestion,
     priority,
     today,

@@ -1,0 +1,72 @@
+.md {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+.md > p,
+.md > ul,
+.md > ol,
+.md > blockquote,
+.md > .md-table {
+  margin: 0 0 0.72em;
+  font: inherit;
+  color: inherit;
+  white-space: normal;
+}
+.md > p:last-child,
+.md > *:last-child {
+  margin-bottom: 0;
+}
+.md > ul,
+.md > ol {
+  list-style: revert;
+  padding-left: 1.28em;
+}
+.md > ul > li,
+.md > ol > li {
+  display: list-item;
+  margin: 0.28em 0;
+  list-style: inherit;
+}
+.md > blockquote {
+  border-left: 3px solid currentColor;
+  padding-left: 0.75em;
+}
+.md code {
+  padding: 1px 5px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  font-size: 0.92em;
+  border-radius: 4px;
+  white-space: pre-wrap;
+}
+.md hr {
+  border: 0;
+  border-top: 1px solid currentColor;
+  opacity: 0.35;
+}
+.md .md-table {
+  overflow: auto;
+  max-width: 100%;
+}
+.md table {
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+.md td,
+.md th {
+  text-align: left;
+  padding: 0.32em 0.64em;
+  vertical-align: top;
+  border: 1px solid var(--line);
+  min-width: 5em;
+}
+.card-chat .thread > li,
+.chat-log > li {
+  flex-shrink: 0;
+  max-width: 100%;
+  min-width: 0;
+}

@@ -1,0 +1,143 @@
+.demo-shelf {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.demo-scroll {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 4px 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  min-width: 0;
+}
+.demo-scroll button,
+.hide-demo,
+.restore-demo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  color: var(--text);
+  font: 500 13px/1.1 var(--font);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+.demo-scroll button {
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 0.7px color-mix(in srgb, var(--line), transparent 25%),
+    0 1px 3px #00000005;
+  height: 38px;
+}
+.demo-scroll button:hover {
+  background: var(--fill-soft);
+  transform: translateY(-1px);
+}
+.demo-scroll button:active {
+  transform: scale(0.97);
+}
+.demo-scroll button.run-example {
+  padding: 7px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 550;
+}
+.demo-scroll button.run-example span {
+  font-size: 17px;
+}
+.demo-scroll button.run-example:hover {
+  opacity: 0.88;
+}
+.demo-scroll button em {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--text-2);
+  background: var(--fill-soft);
+  border-radius: 8px;
+  padding: 2px 5px;
+}
+.demo-scroll img {
+  width: 32px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-left: -5px;
+}
+.demo-scroll button .icon {
+  color: var(--text-2);
+}
+.demo-scroll .pdf-badge {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 23px;
+  border-radius: 3px;
+  background: #d02f24;
+  color: white;
+  letter-spacing: -0.02em;
+  font-size: 9px;
+  font-weight: 700;
+}
+.demo-scroll .envelope {
+  position: relative;
+  width: 19px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #3486e8;
+}
+.demo-scroll .envelope:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -11px;
+  height: 16px;
+  border: 1.6px solid white;
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+.hide-demo {
+  height: 28px;
+  width: 28px;
+  font-size: 19px;
+  border-radius: 50%;
+  color: var(--text-3);
+}
+.hide-demo:hover {
+  background: var(--fill);
+}
+.restore-demo {
+  display: block;
+  color: var(--text-2);
+  margin-top: 16px;
+}
+.demo-shelf + .scope-bar {
+  margin-top: 15px;
+}
+@media (max-width: 700px) {
+  .demo-shelf {
+    margin: 12px -4px 0 0;
+  }
+  .demo-scroll {
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 94%, transparent 100%);
+    padding-right: 22px;
+  }
+  .demo-scroll button {
+    height: 35px;
+    font-size: 12px;
+  }
+}

@@ -8,3 +8,7 @@ preview.html
 *.log
 .cache/
 __pycache__/
+
+# Local automatic-resume bindings
+resume.json
+.resume-link.tmp

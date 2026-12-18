@@ -72,7 +72,7 @@ describe("Today and New", () => {
     expect(ids(lanes(board(first[0], due, suggestion, plain), now).priority)).toEqual([1, 5, 6]);
   });
 
-  test("the move leads New, unranked work stays visible and only reviewed low urgency folds", () => {
+  test("the main quest leaves New, unranked work stays visible and seen low urgency folds", () => {
     const seen = { seenAt: now };
     const s = board(
       ranked(1, { tier: "week" }, seen),
@@ -85,9 +85,11 @@ describe("Today and New", () => {
       ranked(8, { tier: "later", verdict: "today" }, seen),
       ranked(9, { verdict: "can_wait" }),
     );
+    for (const c of s.cards) latest(c).ask.effort = "deep";
     s.moveId = 1;
     const layout = lanes(s, now);
-    expect(ids(layout.needsYou)).toEqual([1, 7, 6, 5, 8]);
+    expect(layout.mainQuest?.id).toBe(1);
+    expect(ids(layout.needsYou)).toEqual([7, 6, 5, 8]);
     expect(ids(layout.canWait)).toEqual([9, 3]);
     expect(ids(layout.undecided)).toEqual([2, 4]);
     expect(layout.today).toEqual([]);
@@ -104,7 +106,8 @@ describe("Today and New", () => {
       },
     );
     const s = board(due, reminder);
-    expect(ids(lanes(s, now).needsYou)).toEqual([2, 1]);
+    expect(ids(lanes(s, now).needsYou)).toEqual([2]);
+    expect(ids(lanes(s, now).dontMiss)).toEqual([1]);
     expect(facts(reminder, s, now + 12 * hour).urgent).toBeNull();
   });
 
@@ -127,8 +130,10 @@ describe("Judgment and Focus", () => {
     const s = board(older, card(2));
     s.moveId = 1;
     s.rankExpiresAt = now + minute;
-    expect(ids(lanes(s, now).needsYou)).toEqual([1, 2]);
-    expect(ids(lanes(s, now + minute).needsYou)).toEqual([2, 1]);
+    expect(lanes(s, now).mainQuest).toBe(older);
+    expect(ids(lanes(s, now).quickWins)).toEqual([2]);
+    expect(lanes(s, now + minute).mainQuest).toBeNull();
+    expect(ids(lanes(s, now + minute).quickWins)).toEqual([2, 1]);
     expect(facts(older, s, now + minute)).toMatchObject({ valid: true, impact: "medium", aligned: false });
   });
 
@@ -268,7 +273,11 @@ test("every open card has exactly one place across a range of focus windows", ()
 });
 
 test("one worker can distinguish a high-impact decision from a distraction without a planner", () => {
-  const s = board(card(1, { impact: "high", aligned: true }), card(2), card(3, { impact: "low" }));
+  const s = board(
+    card(1, { impact: "high", aligned: true }),
+    card(2, { effort: "deep" }),
+    card(3, { impact: "low", effort: "deep" }),
+  );
   let v = lanes(s, now);
   expect(v.suggestion).toBe(1);
   expect(ids(v.needsYou)).toEqual([1, 2]);
@@ -282,4 +291,57 @@ test("one worker can distinguish a high-impact decision from a distraction witho
   v = lanes(s, now);
   expect(v.suggestion).toBeUndefined();
   expect(v.canWait).toEqual([]);
+});
+
+describe("Quest placement", () => {
+  test("a move leads even after filing in Today, but leaves when paused, shelved, blocked or answered", () => {
+    const main = ranked(1, { tier: "now" }, { place: "first", missBy: "2030-02-05" });
+    const s = board(main, card(2, {}, { place: "today" }));
+    s.moveId = main.id;
+    const before = structuredClone(s);
+    const d = lanes(s, now);
+    expect(d.mainQuest).toBe(main);
+    expect(d.priority).toEqual([]);
+    expect(ids(d.today)).toEqual([2]);
+    expect(d.dontMiss).toEqual([]);
+    expect(s).toEqual(before);
+    main.place = "later";
+    expect(lanes(s, now).mainQuest).toBeNull();
+    expect(lanes(s, now).dontMiss).toEqual([main]);
+    main.place = "queue";
+    main.rank!.blockedBy = "Waiting for pilot approval.";
+    expect(lanes(s, now).mainQuest).toBeNull();
+    delete main.rank!.blockedBy;
+    s.goalStale = true;
+    expect(lanes(s, now).mainQuest).toBeNull();
+    s.goalStale = false;
+    s.cards[0] = handedOff(1);
+    expect(lanes(s, now).mainQuest).toBeNull();
+  });
+  test("overlapping eligibility yields one row per card and puts newer, unread wins first", () => {
+    const s = board(
+      card(1, {}, { side: "side", missBy: "2030-02-05" }),
+      card(2, {}, { place: "later", missBy: "2030-02-06" }),
+      card(3, {}, { place: "today", missBy: "2030-02-06" }),
+      card(4, {}, { seenAt: now }),
+      card(5, { effort: "15m" }),
+      card(6),
+      card(7, {}, { side: "side" }),
+      card(8, {}, { side: "side", place: "first" }),
+      card(9, {}, { side: "side", missBy: "2030-02-04" }),
+      card(10, { highStakes: true }, { side: "side" }),
+    );
+    s.moveId = 1;
+    const d = lanes(s, now);
+    expect(d.mainQuest?.id).toBe(1);
+    expect(ids(d.dontMiss)).toEqual([2, 9]);
+    expect(ids(d.quickWins)).toEqual([6, 5, 4]);
+    expect(ids(d.priority)).toEqual([8]);
+    expect(ids(d.today)).toEqual([3]);
+    expect(ids(d.needsYou)).toEqual([10]);
+    expect(ids(d.sideQuests)).toEqual([7, 9, 10]);
+    expect([...d.canWait, ...d.undecided]).toEqual([]);
+    expect(ids(focus(s, 120, now).quick).sort()).toEqual([4, 5, 6]);
+    expect(lanes(s, now + 9 * hour).quickWins).toContain(s.cards[6]);
+  });
 });

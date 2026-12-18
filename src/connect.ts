@@ -38,7 +38,9 @@ if (import.meta.main) {
       "",
       "Choose a stable, different name for each worker. Assign tasks to that exact name.",
       "Run bun run connect --planner to grant one trusted worker access to all open asks.",
-      "Give workers AGENT.md and the planner PLANNER.md. Try bun run worker demo sample --wait 120.",
+      "Give workers AGENT.md and the planner PLANNER.md. Try bun run try-resume without a model.",
+      "For automatic resume in an existing session, run bun run link-worker, then restart with bun run start --linked.",
+      "Linked sessions can spend credits. See docs/resume.md.",
     ].join("\n"),
   );
 }

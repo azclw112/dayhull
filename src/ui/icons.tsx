@@ -18,6 +18,11 @@ const Svg = ({ children, size = 14 }: { children: ReactNode; size?: number }) =>
   </svg>
 );
 
+export const SideQuestIcon = ({ size = 14 }: { size?: number }) => (
+  <Svg size={size}>
+    <path d="M12.9 10.1A5.5 5.5 0 0 1 5.9 3.1a5.5 5.5 0 1 0 7 7z" />
+  </Svg>
+);
 export const TargetIcon = () => (
   <Svg>
     <circle cx="8" cy="8" r="5.6" />
@@ -229,5 +234,45 @@ export const LibraryIcon = ({ size = 14 }: { size?: number }) => (
   <Svg size={size}>
     <path d="M3 3.5h2.6v9H3zM6.9 3.5h2.6v9H6.9z" />
     <path d="m10.7 4.3 2.4-.7 2.2 8.4-2.4.7z" />
+  </Svg>
+);
+export const VariationsIcon = () => (
+  <Svg>
+    <rect x="1.8" y="4.6" width="5" height="7.4" rx="1.3" />
+    <rect x="9.2" y="4.6" width="5" height="7.4" rx="1.3" />
+    <path d="M8 2.2v1.6M8 12.2v1.6" />
+  </Svg>
+);
+export const ChatIcon = ({ size = 14 }: { size?: number }) => (
+  <Svg size={size}>
+    <path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.2L4.4 13.8v-2.3H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z" />
+  </Svg>
+);
+export const AutopilotIcon = ({ size = 14 }: { size?: number }) => (
+  <Svg size={size}>
+    <circle cx="8" cy="8" r="5.6" />
+    <circle cx="8" cy="8" r="1.6" />
+    <path d="M2.6 7.2 6.4 8M13.4 7.2 9.6 8M8 9.6v3.9" />
+  </Svg>
+);
+export const FileIcon = () => (
+  <Svg>
+    <path d="M4 2.2h5l3 3v8.6H4z" />
+    <path d="M9 2.2v3h3M6 8.6h4M6 11h4" />
+  </Svg>
+);
+export const AttachIcon = () => (
+  <Svg size={17}>
+    <path d="M6 8.2l4.8-4.8a2 2 0 1 1 2.9 2.8l-6.5 6.5a3.1 3.1 0 0 1-4.4-4.5l6.3-6.3M5.2 9.1a1 1 0 1 0 1.4 1.4l5-5" />
+  </Svg>
+);
+export const SendIcon = () => (
+  <Svg size={16}>
+    <path d="M8 13V3m-5 5 5-5 5 5" />
+  </Svg>
+);
+export const PlusIcon = ({ size = 16 }: { size?: number }) => (
+  <Svg size={size}>
+    <path d="M8 3.2v9.6M3.2 8h9.6" />
   </Svg>
 );

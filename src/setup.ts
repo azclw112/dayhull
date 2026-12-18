@@ -36,8 +36,10 @@ export function connection(paths: Paths, client: Client, name: string, planner: 
     "Use DayHull on this task as the worker " + owner + ".",
     "Read " + paths.guide + " for the workflow.",
     client === "writer"
-      ? "Use the shell command " + shell + " followed by context, inbox, ask or update."
-      : "Read dayhull_context and dayhull_inbox before starting and when you resume.",
+      ? "Use the shell command " +
+        shell +
+        " followed by context, inbox, ask, update, chats, chat, attach, export or usage."
+      : "Read dayhull_context and dayhull_inbox before starting. On automatic resume, call dayhull_context with the deliveryId first. Verify owner and target or stop. Reply to conversations via dayhull_chat.",
     "Only ask for decisions that need me. Bring a recommendation, evidence, and what my answer unlocks. Pick up my answer, acknowledge it, and report the outcome on the same card.",
     ...(planner
       ? [

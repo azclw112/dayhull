@@ -1,0 +1,118 @@
+.model-pick,
+.variations-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border-radius: 8px;
+  font: 550 12px/1.2 var(--font);
+  padding: 7px 8px;
+  min-height: 30px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.model-pick span {
+  color: var(--text-3);
+  font-size: 15px;
+  line-height: 10px;
+  transform: translateY(-2px);
+}
+.model-pick:hover,
+.variations-trigger:hover {
+  color: var(--text);
+  background: var(--fill);
+}
+.model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 12px 0;
+}
+.model-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: 12px;
+  color: var(--text);
+  font: 550 15px/1.2 var(--font);
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.model-list button[aria-pressed="true"] {
+  background: var(--fill-soft);
+}
+.model-list button:hover {
+  background: var(--fill);
+}
+.model-list button small {
+  display: block;
+  color: var(--text-2);
+  font-weight: 400;
+  font-size: 13px;
+  margin-top: 3px;
+  line-height: 1.35;
+}
+.v-count {
+  display: flex;
+  gap: 3px;
+  background: var(--fill-soft);
+  padding: 3px;
+  border-radius: 12px;
+}
+.v-count button {
+  flex: 1;
+  border-radius: 9px;
+  min-height: 34px;
+  background: transparent;
+  color: var(--text-2);
+}
+.v-count button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--tile-shadow);
+  font-weight: 600;
+}
+.variation-form > p {
+  margin: 14px 0 7px;
+}
+.model-list .icon {
+  flex-shrink: 0;
+}
+.stop-turn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.stop-square {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.stop-turn.talk-send .stop-square {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+}
+.stop-turn:disabled {
+  opacity: 0.55;
+}
+.card-delivery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin: 9px 0;
+  color: var(--text-2);
+  font-size: 13px;
+  flex-wrap: wrap;
+}

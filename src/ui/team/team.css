@@ -1,0 +1,325 @@
+.tm-page {
+  container-type: inline-size;
+}
+.tm-page .tm-head,
+.tm-head .tm-controls,
+.tm-keys,
+.tm-filters,
+.tm-who,
+.tm-who > button:first-child,
+.tm-calendar > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tm-page .tm-head {
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.tm-head > div:first-of-type {
+  flex: 1 1 270px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tm-head .tm-controls {
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+.tm-head .btn.primary {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.tm-keys {
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--surface);
+  padding: 14px 16px;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.tm-head kbd,
+.tm-keys kbd {
+  display: inline-block;
+  background: var(--fill);
+  min-width: 18px;
+  border-radius: 5px;
+  text-align: center;
+  padding: 1px 5px;
+  color: var(--text-2);
+  font: 500 12px/1.4 var(--font);
+}
+.tm-back {
+  font-size: 15px;
+  color: var(--text-2);
+  padding: 0 10px 12px 0;
+}
+.tm-back:hover,
+.tm-who button:hover b {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tm-page .pulse-foot {
+  width: 100%;
+  min-height: 18px;
+}
+.tm-page .pulse-foot svg {
+  flex: none;
+}
+.tm-filters {
+  flex-wrap: wrap;
+  margin: 20px 0 16px;
+}
+.tm-filters input,
+.tm-filters select {
+  border-radius: 10px;
+  min-height: 32px;
+  border: 0.5px solid var(--line);
+  padding: 4px 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 14px/1.35 var(--font);
+  min-width: 0;
+}
+.tm-filters input {
+  margin-left: auto;
+  max-width: 100%;
+  width: 215px;
+}
+.tm-filters select {
+  max-width: 150px;
+}
+.tm-who {
+  justify-content: space-between;
+  padding: 0 6px;
+  margin: 10px 0 8px;
+  min-width: 0;
+  font-size: 15px;
+}
+.tm-who button:first-child {
+  gap: 8px;
+  min-width: 0;
+}
+.tm-who b {
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-who > button > span:last-child {
+  color: var(--text-3);
+  font-size: 14px;
+}
+.tm-bundle + .tm-bundle {
+  margin-top: 20px;
+}
+.tm-page .team-row .ask-why,
+.tm-page .team-row .coming-kind {
+  overflow-wrap: anywhere;
+}
+.tm-page .team-row .coming-time {
+  width: 68px;
+}
+.tm-page .team-row .note-time {
+  font-size: 13px;
+}
+.tm-page .team-row-actions .plain {
+  padding: 0 9px;
+}
+.tm-page .team-row-actions [data-key="d"]:hover {
+  color: var(--danger);
+}
+.tm-page .team-row-actions {
+  flex-wrap: wrap;
+}
+.tm-page .group-list .team-row-open:focus {
+  background: var(--fill-soft);
+}
+.tm-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+.tm-board .team-row {
+  flex-wrap: wrap;
+}
+.tm-board .team-row-actions {
+  padding: 0 12px 10px 16px;
+  width: 100%;
+}
+.tm-board .team-row-open:has(+ .team-row-actions) {
+  padding-bottom: 8px;
+}
+.tm-board .team-row .ask-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tm-running {
+  margin: 8px 8px 0 0;
+}
+.tm-calendar {
+  padding: 14px;
+  background: var(--surface);
+  box-shadow: var(--tile-shadow);
+  border-radius: 16px;
+}
+.tm-calendar > div:first-child {
+  gap: 4px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.tm-calendar .quick-btn {
+  font-size: 20px;
+}
+.tm-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+.tm-days button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0;
+  gap: 3px;
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.tm-days button[aria-current="date"] {
+  background: var(--fill-soft);
+}
+.tm-days button:hover {
+  background: var(--fill);
+}
+.tm-days button b {
+  font: 600 19px/1.35 var(--display);
+  color: var(--text);
+}
+.tm-days button small {
+  font-size: 11px;
+}
+.tm-days button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.tm-days button[aria-pressed="true"] b {
+  color: inherit;
+}
+
+@container (max-width:740px) {
+  .tm-filters input {
+    margin-left: 0;
+    flex: 1 0 170px;
+  }
+  .tm-filters select {
+    max-width: 36%;
+  }
+  .tm-head .tm-controls .plain,
+  .tm-head .tm-controls kbd {
+    display: none;
+  }
+  .tm-page .tm-head {
+    gap: 10px;
+  }
+  .tm-page .page-head h1 {
+    font-size: 29px;
+  }
+  .tm-page .page-head p {
+    font-size: 14px;
+  }
+  .tm-page .pulse-chips {
+    gap: 6px;
+  }
+  .tm-page .pulse-chip {
+    padding: 10px;
+    gap: 4px;
+  }
+  .tm-page .pulse-top {
+    flex-direction: column;
+    gap: 5px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .tm-page .pulse-top b {
+    font-size: 22px;
+  }
+  .tm-page .pulse-foot {
+    font-size: 11px;
+  }
+  .tm-page .pulse-foot svg {
+    display: none;
+  }
+  .tm-page .team-row {
+    flex-wrap: wrap;
+  }
+  .tm-page .team-row-actions {
+    width: 100%;
+    padding: 0 8px 10px 12px;
+  }
+  .tm-page .team-row-open:has(+ .team-row-actions) {
+    padding-bottom: 8px;
+  }
+  .tm-page .team-row .ask-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tm-page .team-row-actions .btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .tm-board {
+    display: block;
+  }
+}
+@container (max-width:510px) {
+  .tm-page .pulse-chip {
+    padding: 10px 8px;
+    border-radius: 12px;
+  }
+  .tm-page .pulse-foot {
+    display: none;
+  }
+  .tm-filters .seg {
+    width: 100%;
+  }
+  .tm-filters .seg button {
+    flex: 1;
+    justify-content: center;
+    min-height: 32px;
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .tm-filters input,
+  .tm-filters select {
+    font-size: 16px;
+    min-height: 36px;
+  }
+  .tm-filters input {
+    flex-basis: 160px;
+    width: 0;
+  }
+  .tm-calendar {
+    padding: 8px;
+  }
+  .tm-calendar > div:first-child {
+    gap: 0;
+    font-size: 13px;
+  }
+  .tm-calendar > div:first-child .btn {
+    padding: 0 6px;
+  }
+  .tm-days {
+    gap: 1px;
+  }
+  .tm-days button {
+    font-size: 11px;
+  }
+}

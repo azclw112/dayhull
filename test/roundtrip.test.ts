@@ -38,32 +38,36 @@ test("worker, planner and human share a durable board across restarts", async ()
     if (response.isError) throw Error(payload);
     return JSON.parse(payload);
   }
+  let instance = "";
+  const session = () => ({ "X-DayHull": "1", "X-DayHull-Instance": instance });
   const human = (data: unknown, from = origin) =>
     fetch(origin + "/board", {
       method: "POST",
-      headers: { origin: from, "content-type": "application/json", "x-dayhull": "1" },
+      headers: { origin: from, "content-type": "application/json", ...session() },
       body: JSON.stringify(data),
     });
   try {
     await web.stdout.getReader().read();
+    instance = (await fetch(origin)).headers.get("x-dayhull-instance")!;
+    expect(instance).toBeTruthy();
     expect((await human({}, "https://example.org")).status).toBe(403);
-    for (const path of ["/board", "/setup"]) {
+    for (const path of ["/board", "/setup", "/routes", "/files/" + crypto.randomUUID()]) {
       expect((await fetch(origin + path)).status).toBe(403);
       expect(
         (await fetch(origin + path, { headers: { "X-DayHull": "1", origin: "https://example.org" } })).status,
       ).toBe(403);
       expect((await fetch(origin + path, { method: "OPTIONS" })).status).toBe(403);
     }
-    const setup = await fetch(origin + "/setup", { headers: { "X-DayHull": "1" } });
+    const setup = await fetch(origin + "/setup", { headers: session() });
     expect(((await setup.json()) as { data: string }).data).toBe(data);
     expect(setup.headers.get("cache-control")).toBe("no-store");
     const page = await fetch(origin);
     expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(await page.text()).not.toContain(data);
     expect(await (await fetch(origin + "/demo.js")).text()).not.toContain(data);
-    const current = await fetch(origin + "/board", { headers: { "X-DayHull": "1" } });
+    const current = await fetch(origin + "/board", { headers: session() });
     const unchanged = await fetch(origin + "/board", {
-      headers: { "X-DayHull": "1", "If-None-Match": current.headers.get("etag")! },
+      headers: { ...session(), "If-None-Match": current.headers.get("etag")! },
     });
     expect(unchanged.status).toBe(304);
     expect(
@@ -82,7 +86,7 @@ test("worker, planner and human share a durable board across restarts", async ()
     expect((await human({ op: "goal", goal: "Improve activation", goalVersion: 0 })).ok).toBe(true);
     const a = await connect("writer"),
       p = await connect("planner", "--planner");
-    expect((await a.listTools()).tools.length).toBe(4);
+    expect((await a.listTools()).tools.length).toBe(7);
     expect((await a.listTools()).tools.map((t) => t.name)).not.toContain("dayhull_brief");
     expect((await p.listTools()).tools.map((t) => t.name)).toContain("dayhull_brief");
     expect((await call(a, "context")).goalVersion).toBe(1);
@@ -106,8 +110,44 @@ test("worker, planner and human share a durable board across restarts", async ()
     expect(ticket.id).toBe(1);
     expect((await call(a, "ask", body)).id).toBe(1);
     expect(await call(p, "inbox")).toEqual([]);
-    const note = { op: "note", id: 1, revision: 1, text: "Have we included returning teams?" };
+    const contents = "One fictional cohort.";
+    const upload = (name: string, from = origin) =>
+      fetch(origin + "/files", {
+        method: "POST",
+        body: contents,
+        headers: {
+          ...session(),
+          origin: from,
+          "content-type": "application/octet-stream",
+          "x-name": name,
+          "x-worker": "writer",
+        },
+      });
+    expect((await upload("sample.txt", "https://example.org")).status).toBe(403);
+    expect((await upload("broken.pdf")).status).toBe(400);
+    const staged = await upload("sample.txt");
+    expect(staged.ok).toBe(true);
+    const manifest = (await staged.json()) as { id: string };
+    const file = origin + "/files/" + manifest.id;
+    const workerRead = (client: Client) =>
+      client.callTool({ name: "dayhull_file", arguments: { id: manifest.id } });
+    expect((await workerRead(a)).isError).toBe(true);
+    const note = {
+      op: "note",
+      id: 1,
+      revision: 1,
+      text: "Have we included returning teams?",
+      files: [manifest],
+    };
+    expect((await human({ ...note, files: [{ ...manifest, name: "changed.txt" }] })).status).toBe(409);
+    expect((await workerRead(a)).isError).toBe(true);
     expect((await human(note)).ok).toBe(true);
+    expect((await workerRead(p)).isError).toBe(true);
+    const attached = await call(a, "file", { id: manifest.id });
+    expect(Buffer.from(attached.base64, "base64").toString()).toBe(contents);
+    const download = await fetch(file, { headers: session() });
+    expect(download.headers.get("content-disposition")).toBe("attachment");
+    expect(await download.text()).toBe(contents);
     expect((await call(a, "inbox", { id: 1, revision: 1 }))[0].notes[0].text).toBe(note.text);
     await call(a, "update", { id: 1, revision: 1, action: "note", text: "Yes, they are option two." });
     expect((await call(a, "inbox"))[0].status).toBe("waiting");
@@ -146,6 +186,18 @@ test("worker, planner and human share a durable board across restarts", async ()
     await web.exited;
     web = start();
     await web.stdout.getReader().read();
+    expect((await human(command)).status).toBe(412);
+    expect((await fetch(origin + "/board", { headers: session() })).status).toBe(412);
+    expect((await upload("stale.txt")).status).toBe(412);
+    expect((await fetch(file, { headers: session() })).status).toBe(412);
+    expect(
+      (await fetch(file, { method: "DELETE", headers: { ...session(), origin, "x-worker": "writer" } }))
+        .status,
+    ).toBe(412);
+    const previous = instance;
+    instance = (await fetch(origin)).headers.get("x-dayhull-instance")!;
+    expect(instance).not.toBe(previous);
+    expect(await (await fetch(file, { headers: session() })).text()).toBe(contents);
     // A shell worker can recover the same queued answer without consuming it.
     const shell = Bun.spawn(
       [process.execPath, resolve(import.meta.dir, "../src/worker.ts"), "writer", "inbox", "--id", "1"],

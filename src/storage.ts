@@ -4,7 +4,8 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { empty, tick, type State } from "./core.ts";
 
-const SCHEMA_VERSION = 1;
+import { createFiles, fileStore } from "./vault.ts";
+const SCHEMA_VERSION = 2;
 
 export function dataDirectory() {
   const xdg = process.env.XDG_DATA_HOME;
@@ -29,11 +30,19 @@ export function storage(dir = dataDirectory()) {
     db.run("PRAGMA busy_timeout=5000");
     db.transaction(() => {
       const row = db.query<{ user_version: number }, []>("PRAGMA user_version").get()!;
-      if (row.user_version === SCHEMA_VERSION) return;
-      if (row.user_version !== 0) throw Error("Unsupported DayHull database version.");
+      if (
+        row.user_version === SCHEMA_VERSION &&
+        db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='profile'").get()
+      )
+        return;
+      if (![0, 1, SCHEMA_VERSION].includes(row.user_version))
+        throw Error("Unsupported DayHull database version.");
       // Version zero also covers an unversioned board from the prototype.
       db.run("CREATE TABLE IF NOT EXISTS board(id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
       db.run("INSERT OR IGNORE INTO board VALUES(1,?)", [JSON.stringify(empty())]);
+      createFiles(db);
+      db.run("CREATE TABLE IF NOT EXISTS profile(id INTEGER PRIMARY KEY, uid TEXT NOT NULL)");
+      db.run("INSERT OR IGNORE INTO profile VALUES(1,?)", [crypto.randomUUID()]);
       db.run(`PRAGMA user_version=${SCHEMA_VERSION}`);
     }).immediate();
   } catch (error) {
@@ -41,6 +50,11 @@ export function storage(dir = dataDirectory()) {
     throw error;
   }
 
+  const profile = db.query<{ uid: string }, []>("SELECT uid FROM profile WHERE id=1").get()?.uid;
+  if (!profile || !/^[a-f0-9-]{36}$/.test(profile)) {
+    db.close();
+    throw Error("Invalid board profile.");
+  }
   const get = db.query<{ data: string }, []>("SELECT data FROM board WHERE id=1");
   const save = db.query("UPDATE board SET data=? WHERE id=1");
   function snapshot() {
@@ -67,5 +81,5 @@ export function storage(dir = dataDirectory()) {
     // the lock so a concurrent answer can never be lost to a stale snapshot.
     return tick(s) ? write((current) => current) : s;
   }
-  return { read, write, close: () => db.close() };
+  return { read, write, profile, files: fileStore(db), close: () => db.close() };
 }

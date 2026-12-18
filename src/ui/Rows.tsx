@@ -1,15 +1,33 @@
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { latest, status, type Card } from "../core.ts";
+import { readLabel, timeLeft } from "../reading.ts";
+import { isSide } from "../quests.ts";
+import { changeSide } from "./SideQuests.tsx";
 import { facts } from "../engine/index.ts";
-import { age, Avatar, deadline, estimate, ref, stateLabel, tomorrow, when, type Board } from "./common.tsx";
+import {
+  age,
+  Avatar,
+  deadline,
+  estimate,
+  hasDraft,
+  ref,
+  stateLabel,
+  tomorrow,
+  when,
+  type Board,
+} from "./common.tsx";
 import { MoreIcon, PriorityIcon } from "./icons.tsx";
 import { SwipeHints, useSwipe } from "./swipe.tsx";
 
+import { facets } from "../filing.ts";
+import { FileCard } from "./today/Filing.tsx";
+import { draggableCard } from "./today/Drag.tsx";
+export { dropZone } from "./today/Drag.tsx";
 export type RowGroup = { cards: Card[]; label: string };
-type At = { x: number; y: number };
+export type At = { x: number; y: number };
 
-function Menu({ at, close, children }: { at: At; close: () => void; children: ReactNode }) {
+export function Menu({ at, close, children }: { at: At; close: () => void; children: ReactNode }) {
   const el = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = el.current!,
@@ -22,10 +40,10 @@ function Menu({ at, close, children }: { at: At; close: () => void; children: Re
       if (!node.contains(e.target as Node)) close();
     };
     const keys = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" || e.key === "Tab") {
         e.stopPropagation();
         close();
-        if (focused instanceof HTMLElement) focused.focus();
+        if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
       }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -34,17 +52,20 @@ function Menu({ at, close, children }: { at: At; close: () => void; children: Re
         const from = buttons.findIndex((b) => b === document.activeElement);
         buttons[(from + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length]?.focus();
       }
-      if (e.key === "Tab") close();
     };
     document.addEventListener("pointerdown", pointer, true);
     document.addEventListener("keydown", keys, true);
     window.addEventListener("resize", close);
-    window.addEventListener("scroll", pointer, true);
+    // A layout change can scroll the page on the same frame the menu opens.
+    // Close only for an intentional outside scroll.
+    window.addEventListener("wheel", pointer, true);
+    window.addEventListener("touchmove", pointer, true);
     return () => {
       document.removeEventListener("pointerdown", pointer, true);
       document.removeEventListener("keydown", keys, true);
       window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", pointer, true);
+      window.removeEventListener("wheel", pointer, true);
+      window.removeEventListener("touchmove", pointer, true);
     };
   }, []);
   return createPortal(
@@ -71,6 +92,7 @@ export function CardMenu({
   at: At | null;
   setAt: (v: At | null) => void;
 }) {
+  const [filing, file] = useState(false);
   const phase = status(c),
     waiting = phase === "waiting",
     underway = phase === "queued" || phase === "received",
@@ -90,6 +112,7 @@ export function CardMenu({
       >
         <MoreIcon />
       </button>
+      {filing && <FileCard b={b} c={c} close={() => file(false)} />}
       {at && (
         <Menu at={at} close={() => setAt(null)}>
           {onOpen && (
@@ -97,13 +120,16 @@ export function CardMenu({
               Open <kbd>Enter</kbd>
             </button>
           )}
+          {b.s.goal && !b.s.goalStale && (
+            <button onClick={() => b.show({ type: "similar", ...ref(c) })}>Start a similar one…</button>
+          )}
           {phase !== "dropped" && (
-            <button onClick={() => b.submit({ op: "seen", ...ref(c), seen: !c.seenAt })}>
-              {c.seenAt ? "Mark as unread" : "Mark as read"}
-            </button>
+            <button onClick={() => b.toggleRead(c)}>{c.seenAt ? "Mark as unread" : "Mark as read"}</button>
           )}
           {active && (
             <>
+              <button onClick={() => file(true)}>File under…</button>
+              <button onClick={() => b.panel({ to: c.owner })}>Chat with {c.owner}</button>
               <div className="quick-sep" />
               {c.place !== "today" && (
                 <button onClick={() => b.move(c, "today")}>
@@ -115,6 +141,15 @@ export function CardMenu({
                   {c.place === "first" ? "Remove from First" : "Do first"}
                   <kbd>P</kbd>
                 </button>
+              )}
+              {waiting && (
+                <>
+                  <button onClick={() => void changeSide(b, c, isSide(b.s, c) ? "main" : "side")}>
+                    {isSide(b.s, c) ? "Not a side quest" : "Make it a side quest"}
+                  </button>
+                  {c.side && <button onClick={() => void changeSide(b, c, null)}>Use filing rules</button>}
+                  <button onClick={() => b.show({ type: "miss", ...ref(c) })}>Don’t let me miss this…</button>
+                </>
               )}
               {waiting && c.place !== "queue" && (
                 <button onClick={() => b.move(c, "queue")}>Move to New</button>
@@ -146,7 +181,22 @@ export function CardMenu({
 
 export async function nudge(b: Board, c: Card) {
   if (await b.submit({ op: "nudge", ...ref(c) }))
-    b.toast({ text: "Nudge queued for " + c.owner + ". They’ll see it on pickup." });
+    b.toast({
+      text:
+        DEMO || b.routes.some((r) => r.owner === c.owner)
+          ? "Asked " + c.owner + " to continue."
+          : "Nudge saved for " + c.owner + ". No linked session.",
+    });
+}
+
+export function DraftChip({ c }: { c: Card }) {
+  const key = c.id + "-" + latest(c).revision;
+  if (!hasDraft(status(c) === "waiting" ? key : key + "-note")) return null;
+  return (
+    <span className="lane-chip" title="Unsent text in this tab">
+      Draft
+    </span>
+  );
 }
 
 export function Row({
@@ -182,14 +232,15 @@ export function Row({
     () => (waiting ? b.postpone(c, tomorrow(b.now), false) : b.move(c, "later")),
   );
   const held = !waiting && !past;
+  const { area, stream, matter } = facets(c);
   const subtitle = past
     ? [c.owner, c.dropReason || r.result].filter(Boolean).join(" · ")
     : held
-      ? c.owner + " · " + (c.progress || stateLabel(c))
+      ? c.owner + " · " + (c.stoppedAt ? "Stopped" : c.progress || stateLabel(c))
       : reason ||
-        (position
-          ? estimate(c, b.s, b.now)
-          : [c.owner, a.area === c.owner ? null : a.area, age(r.askedAt, b.now)].filter(Boolean).join(" · "));
+        (position ? estimate(c, b.s, b.now) : [area ?? c.owner, stream, matter].filter(Boolean).join(" · "));
+  const standard = waiting && !reason && !position;
+  const read = standard ? readLabel(c.reading, fresh, r.revision, b.now) : null;
   const changed = waiting && a.changed && "Changed · " + a.changed;
   const note =
     warn ||
@@ -217,14 +268,9 @@ export function Row({
         <button
           className="row-open quiet"
           data-open
+          aria-description={c.owner + " · " + a.question}
           onClick={open}
-          draggable={!past}
-          onDragStart={(e) => {
-            e.dataTransfer.effectAllowed = "move";
-            e.dataTransfer.setData("application/x-dayhull", String(c.id));
-            e.currentTarget.closest("li")?.classList.add("dragging");
-          }}
-          onDragEnd={(e) => e.currentTarget.closest("li")?.classList.remove("dragging")}
+          {...draggableCard(c, !past)}
         >
           {fresh && <span className="row-dot" role="img" aria-label="Unread" />}
           {position ? (
@@ -246,8 +292,26 @@ export function Row({
               )}
             </span>
             <span className="row-sub row-meta">
-              <span className="row-id">#{c.id}</span>
-              <span className="row-reason">{subtitle}</span>
+              {!past && <DraftChip c={c} />}
+              {!position && <span className="row-id">#{c.id}</span>}
+              {standard ? (
+                <>
+                  <span className="row-fact" title="Estimated time for your part">
+                    {timeLeft(f.minutes)}
+                  </span>
+                  {read && <span className={"row-read" + (fresh ? " fresh" : "")}>{read}</span>}
+                  {subtitle && (
+                    <span className="row-tag" title={subtitle}>
+                      {subtitle}
+                    </span>
+                  )}
+                  <span className="row-age" title={"Opened " + when(r.askedAt)}>
+                    {age(r.askedAt, b.now)}
+                  </span>
+                </>
+              ) : (
+                <span className="row-reason">{subtitle}</span>
+              )}
             </span>
             {changed && (
               <span className="row-reason" title={a.changed}>
@@ -302,31 +366,15 @@ export function Row({
   );
 }
 
-export function dropZone(b: Board, action: Card["place"] | number) {
-  function handle(e: DragEvent, kind: "over" | "leave" | "drop") {
-    if (!e.dataTransfer.types.includes("application/x-dayhull")) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.currentTarget.classList.toggle("drop-over", kind === "over");
-    if (kind !== "drop") return;
-    const c = b.s.cards.find((c) => c.id === Number(e.dataTransfer.getData("application/x-dayhull")));
-    if (c) {
-      if (typeof action === "number") b.pin(c, action);
-      else b.move(c, action);
-    }
-  }
-  return {
-    onDragOver: (e: DragEvent) => handle(e, "over"),
-    onDragLeave: (e: DragEvent) => handle(e, "leave"),
-    onDrop: (e: DragEvent) => handle(e, "drop"),
-  };
-}
-
 const ROW = '.home [data-row^="ask:"]';
-const TYPING = "input,textarea,select,[contenteditable]";
-const BUSY = "dialog[open],.quick-menu,.row-card.dragging";
+const TYPING = "input,textarea,select,[contenteditable],.side-panel,.chat-panel";
+const BUSY = "dialog[open],.quick-menu,.row-card.dragging,.fx-now.dragging,.side-panel";
 
-export function useRowKeys(b: Board, focusOrder: number[], visible: boolean) {
+export function useRowKeys(
+  b: Board,
+  reorder: ((card: Card, onto: number) => void) | undefined,
+  visible: boolean,
+) {
   useEffect(() => {
     if (!visible) return;
     // Scrolling can put another row under a still pointer. Wait for a real mouse move.
@@ -378,10 +426,12 @@ export function useRowKeys(b: Board, focusOrder: number[], visible: boolean) {
       const c = b.s.cards.find((c) => c.id === Number(row?.dataset.row?.slice(4)));
       if (!row || !c) return;
       if (e.altKey) {
-        const pos = focusOrder.indexOf(c.id);
-        if (pos >= 0 && (key === "ArrowUp" || key === "ArrowDown")) {
-          e.preventDefault();
-          b.pin(c, Math.min(focusOrder.length - 1, Math.max(0, pos + (key === "ArrowUp" ? -1 : 1))));
+        if (reorder && (key === "ArrowUp" || key === "ArrowDown")) {
+          const adjacent = rows[index + (key === "ArrowUp" ? -1 : 1)];
+          if (adjacent) {
+            e.preventDefault();
+            reorder(c, Number(adjacent.dataset.row?.slice(4)));
+          }
         }
         return;
       }
@@ -435,5 +485,5 @@ export function useRowKeys(b: Board, focusOrder: number[], visible: boolean) {
     }
     document.addEventListener("keydown", handle);
     return () => document.removeEventListener("keydown", handle);
-  }, [b, focusOrder, visible]);
+  }, [b, reorder, visible]);
 }

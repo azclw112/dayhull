@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { latest, status, type Card } from "../core.ts";
-import { age, stateLabel } from "./common.tsx";
+import { facets } from "../filing.ts";
+import { age, labelOf, stateLabel } from "./common.tsx";
 const FINE_POINTER = matchMedia("(hover: hover) and (pointer: fine)").matches;
 import { peekPlace } from "./peekPlace.ts";
 
@@ -15,7 +16,7 @@ const HIDE_MS = 120;
 /** How long the peek takes to fade out. */
 const LEAVE_MS = 100;
 /** While any of these is open, a peek would only be in the way. */
-const BUSY = ".quick.open, .row-card.dragging, dialog[open], .quick-menu";
+const BUSY = ".quick.open, .row-card.dragging,.fx-now.dragging, dialog[open], .quick-menu, .side-panel";
 const PEEK_ID = "card-peek";
 
 type Shown = { loopId: number; row: HTMLElement; glide: boolean };
@@ -116,7 +117,7 @@ function useCardPeek() {
       if (active.current?.row === row && !keyboardIn(row)) later(row);
     };
     const onFocusIn = (e: FocusEvent) => {
-      if ((e.target as Element).closest(".quick-menu")) {
+      if ((e.target as Element).closest(".quick-menu,.side-panel,dialog[open]")) {
         dismiss();
         return;
       }
@@ -238,14 +239,19 @@ export function CardPeek({ asks }: { asks: Card[] }) {
 
 function PeekBody({ ask: card }: { ask: Card }) {
   const r = latest(card);
+  const { area, stream, matter } = facets(card);
   return (
     <section className="peek-body">
       <h3 className="peek-title">{r.ask.title}</h3>
       <p className="peek-status">
         <b>{card.owner}</b>
+        <span>{labelOf(card)}</span>
         <span>{stateLabel(card)}</span>
         <span>{age(r.askedAt)}</span>
       </p>
+      {(area || stream || matter) && (
+        <p className="peek-brief">{[area, stream, matter].filter(Boolean).join(" › ")}</p>
+      )}
       {status(card) === "waiting" && r.ask.changed && (
         <p className="peek-brief">
           <b>Changed</b> · {r.ask.changed}

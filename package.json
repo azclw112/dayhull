@@ -1,18 +1,21 @@
 {
   "name": "dayhull",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "start": "bun src/web.ts",
+    "try-resume": "bun --no-env-file scripts/try-resume.ts",
     "test": "bun test",
     "check": "tsc --noEmit",
     "preview": "bun src/preview.ts",
     "connect": "bun src/connect.ts",
+    "link-worker": "bun src/resume-link.ts",
     "worker": "bun src/worker.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"

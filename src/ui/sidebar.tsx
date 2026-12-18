@@ -18,7 +18,8 @@ type Item = {
   title?: string;
   run: () => void;
 };
-const SIDEBAR_KEY = "dayhull.sidebar";
+import { namespace } from "./session.ts";
+const SIDEBAR_KEY = namespace + "sidebar";
 /** The sidebar's widths: dragged between min and max, folded to the rail when dragged below snap. */
 const SIDEBAR = { base: 216, min: 184, max: 320, rail: 64, snap: 120, step: 16 } as const;
 

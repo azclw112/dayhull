@@ -25,7 +25,7 @@ export function Decide({
       const n = Number(e.key);
       if (
         typing ||
-        document.querySelector("dialog[open],.quick-menu") ||
+        document.querySelector("dialog[open],.quick-menu,.side-panel") ||
         e.altKey ||
         e.metaKey ||
         e.ctrlKey ||

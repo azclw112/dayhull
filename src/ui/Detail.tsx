@@ -1,107 +1,45 @@
 import { useEffect, useRef, useState } from "react";
-import { latest, status, type Card, type Round } from "../core.ts";
+import { latest, status } from "../core.ts";
+import { isSide } from "../quests.ts";
 import { facts } from "../engine/index.ts";
-import {
-  Avatar,
-  age,
-  answered,
-  estimate,
-  labelOf,
-  ref,
-  stateLabel,
-  useDraft,
-  when,
-  type Board,
-} from "./common.tsx";
-import { Decide } from "./Decide.tsx";
+import { Avatar, age, answered, estimate, ref, stateLabel, useDraft, when } from "./common.tsx";
+
 import { CardMenu, nudge } from "./Rows.tsx";
-import { CheckIcon, ClockIcon, TargetIcon } from "./icons.tsx";
+import { ClockIcon, TargetIcon } from "./icons.tsx";
 
-type Answer = NonNullable<Round["answer"]>;
-type Props = { b: Board; c: Card; answer: (value: Answer) => Promise<boolean>; seed?: string };
-function Response({ b, c, answer }: Props) {
-  const { ask: a, revision } = latest(c);
-  const key = c.id + "-" + revision + "-response";
-  const [text, write] = useDraft(key),
-    [edits, edit] = useState(!!text);
-  const [sending, lock] = useState(false);
-  const busy = sending || b.busy;
-  async function send(a: Answer) {
-    if (busy) return;
-    lock(true);
-    if (await answer(a)) write("");
-    lock(false);
-  }
-  const review = a.body.type === "review";
-  return (
-    <section className="ask-panel">
-      <div className="ask-panel-kind">
-        {labelOf(c)} · {c.owner} needs you
-      </div>
-      <h2 className="ask-panel-question">{a.question}</h2>
-      <div className="ask-panel-body">
-        {a.body.type === "decide" ? (
-          <Decide body={a.body} busy={busy} answer={send} draftKey={key} />
-        ) : (
-          <>
-            {a.body.type === "review" && <div className="draft">{a.body.draft}</div>}
-            {review && !edits ? (
-              <div className="buttons">
-                <button className="btn primary" disabled={busy} onClick={() => send({ action: "ok" })}>
-                  <CheckIcon /> Looks good
-                </button>
-                <button className="btn secondary" onClick={() => edit(true)}>
-                  Request changes
-                </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (text.trim()) void send({ action: review ? "change" : "provide", text });
-                }}
-              >
-                <textarea
-                  aria-label={review ? "Requested changes" : "Your answer"}
-                  rows={3}
-                  maxLength={4000}
-                  value={text}
-                  onChange={(e) => write(e.target.value)}
-                  placeholder={review ? "What should change?" : "Your answer"}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.currentTarget.form?.requestSubmit();
-                  }}
-                />
-                <div className="buttons">
-                  <button className="btn primary" disabled={busy || !text.trim()}>
-                    {review ? "Send changes" : "Hand back"}
-                  </button>
-                  {review && (
-                    <button type="button" className="btn plain" onClick={() => edit(false)}>
-                      Back to review
-                    </button>
-                  )}
-                </div>
-              </form>
-            )}
-          </>
-        )}
-      </div>
-      <div className="ask-panel-foot">
-        Your answer goes to {c.owner}.{a.highStakes && " Check the evidence before handing this back."}
-      </div>
-    </section>
-  );
-}
+import { Timeline } from "./Timeline.tsx";
+import { liveTurn, stopTurn, StopTurn } from "./StopTurn.tsx";
+import { Markdown } from "./Markdown.tsx";
+import { useLatest } from "./useLatest.ts";
+import { Response, RecordBody, type Props } from "./Response.tsx";
+import { Files, useAttachments } from "./Files.tsx";
+import { modelName, ModelPicker, routingNote, useModel } from "./Controls.tsx";
+import { variationCommand, variationText, type Attachment } from "../materials.ts";
+import { facets } from "../filing.ts";
 
-function Conversation({ b, c, seed, offer }: Pick<Props, "b" | "c" | "seed"> & { offer: number }) {
+function Conversation({
+  b,
+  c,
+  seed,
+  offer,
+  answer,
+}: Pick<Props, "b" | "c" | "seed" | "answer"> & { offer: number }) {
   const { revision } = latest(c),
     key = c.id + "-" + revision + "-note";
   const [text, write] = useDraft(key, seed);
   const input = useRef<HTMLTextAreaElement>(null),
     thread = useRef<HTMLOListElement>(null);
   const active = !["dropped", "finished"].includes(status(c));
-  const messages: { author: string; text: string; at: number; label?: string }[] = [];
+  const [preset, pick, clearModel] = useModel(b, c.owner, key);
+  const files = useAttachments(c.owner, b.busy);
+  const messages: {
+    author: string;
+    text: string;
+    at: number;
+    label?: string;
+    modelPreset?: string;
+    files?: Attachment[];
+  }[] = [];
   for (const r of c.history) {
     if (!r.origin)
       messages.push({
@@ -115,6 +53,8 @@ function Conversation({ b, c, seed, offer }: Pick<Props, "b" | "c" | "seed"> & {
         author: "You",
         at: r.answeredAt!,
         text: answered(r),
+        modelPreset: r.modelPreset,
+        files: r.origin ? r.ask.files : "files" in r.answer ? r.answer.files : undefined,
         label: r.origin ? "Assignment" : r.answer.action === "change" ? "Changes requested" : "Answer",
       });
     if (r.receivedAt)
@@ -127,10 +67,12 @@ function Conversation({ b, c, seed, offer }: Pick<Props, "b" | "c" | "seed"> & {
   }
   messages.push(...(c.notes || []));
   messages.sort((a, b) => a.at - b.at);
-  useEffect(() => {
-    const list = thread.current;
-    if (list) list.scrollTop = list.scrollHeight;
-  }, [messages.length]);
+  useLatest(thread, messages.length, messages.at(-1)?.author === "You");
+  const suggestions = [
+    "What do you recommend?",
+    "What happens if I wait?",
+    ...(latest(c).ask.files ? ["Summarize the files for me."] : []),
+  ];
   useEffect(() => {
     if (offer && !text)
       write(
@@ -149,30 +91,88 @@ function Conversation({ b, c, seed, offer }: Pick<Props, "b" | "c" | "seed"> & {
           <b>{c.owner}</b>
           <div>{stateLabel(c)}</div>
         </div>
+        <Timeline b={b} card={c} />
       </div>
       <ol className="thread" ref={thread}>
         {messages.map((m, i) => (
           <li className={m.author === "You" ? "mine" : ""} key={i}>
             <div className="note-meta" title={when(m.at)}>
               {m.label || m.author} · {age(m.at, b.now)}
+              {m.modelPreset ? " · " + modelName(m.modelPreset) : ""}
             </div>
-            <div className="bubble">{m.text}</div>
+            <div className="bubble">{m.author === "You" ? m.text : <Markdown text={m.text} />}</div>
+            {m.files && <Files compact files={m.files} />}
           </li>
         ))}
       </ol>
+      {status(c) === "waiting" && !c.notes?.length && !text && (
+        <div className="chat-suggestions">
+          {suggestions.map((s) => (
+            <button
+              type="button"
+              key={s}
+              onClick={() => {
+                write(s);
+                input.current?.focus();
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
       {active && (
         <form
           className="composer"
+          {...files.dropzone}
           onSubmit={async (e) => {
             e.preventDefault();
-            if (text.trim() && !b.busy && (await b.submit({ op: "note", ...ref(c), text }))) {
+            if (files.loading || b.busy) return;
+            if (!files.files && text.trim().toLowerCase() === "/stop") {
+              const job = b.s.resume?.find(
+                (j) => j.cardId === c.id && j.revision === revision && liveTurn(j),
+              );
+              if (!job) {
+                b.toast({ text: "No linked turn is running on this card." });
+                return;
+              }
+              if (await stopTurn(b, job)) write("");
+              return;
+            }
+            const variation =
+              status(c) === "waiting" && !files.files
+                ? variationCommand(text, latest(c).ask.title)
+                : undefined;
+            if (variation) {
+              if (
+                await answer(
+                  { action: "change", variations: variation, text: variationText(variation) },
+                  preset,
+                )
+              )
+                write("");
+              return;
+            }
+            if (
+              (text.trim() || files.files) &&
+              (await b.submit({
+                op: "note",
+                ...ref(c),
+                text: text.trim() || "See the attached files.",
+                modelPreset: preset,
+                files: files.files,
+              }))
+            ) {
               write("");
+              files.clear();
+              clearModel();
               b.toast({ text: "Note added for " + c.owner + "." });
             }
           }}
         >
           <textarea
             aria-label="Add a note"
+            readOnly={b.busy}
             ref={input}
             rows={2}
             maxLength={4000}
@@ -183,9 +183,14 @@ function Conversation({ b, c, seed, offer }: Pick<Props, "b" | "c" | "seed"> & {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.currentTarget.form?.requestSubmit();
             }}
           />
+          {files.list}
           <div className="send-line">
-            <span>Notes leave the decision open.</span>
-            <button className="btn primary" disabled={b.busy || !text.trim()}>
+            {files.button}
+            <ModelPicker b={b} owner={c.owner} value={preset} onChange={pick} />
+            <button
+              className="btn primary"
+              disabled={b.busy || files.loading || (!text.trim() && !files.files)}
+            >
               Add note
             </button>
           </div>
@@ -204,6 +209,14 @@ export function Detail(props: Props) {
   const [at, menu] = useState<{ x: number; y: number } | null>(null);
   const waiting = phase === "waiting",
     underway = phase === "queued" || phase === "received";
+  const jobs = (b.s.resume ?? []).filter(
+    (job) =>
+      job.cardId === c.id &&
+      job.revision === r.revision &&
+      liveTurn(job) &&
+      (job.status !== "pending" || phase !== "received" || !["answer", "assign"].includes(job.event)),
+  );
+  const { area, stream, matter } = facets(c);
   const [offer, request] = useState(0);
   return (
     <main className="card-screen">
@@ -220,9 +233,25 @@ export function Detail(props: Props) {
           <header className="card-head">
             <div className="card-chips">
               <span className="card-id">#{c.id}</span>
-              {a.area && <span className="focus-kind">{a.area}</span>}
+              {area && (
+                <span className="focus-kind">{[area, stream, matter].filter(Boolean).join(" / ")}</span>
+              )}
               {waiting && b.s.moveId === c.id && <span className="move-tag">Today’s move</span>}
               <span className="card-chip-note">{waiting ? estimate(c, b.s, b.now) : stateLabel(c)}</span>
+              {waiting && isSide(b.s, c) && (
+                <button type="button" className="lane-chip" onClick={() => b.go("side")}>
+                  Side quest
+                </button>
+              )}
+              {waiting && c.missBy && (
+                <button
+                  type="button"
+                  className="lane-chip"
+                  onClick={() => b.show({ type: "miss", ...ref(c) })}
+                >
+                  Don’t miss · {c.missBy}
+                </button>
+              )}
               {a.highStakes && <span className="card-due late">High stakes</span>}
             </div>
             <div className="card-title-row">
@@ -238,7 +267,7 @@ export function Detail(props: Props) {
                 <strong>What changed</strong> · {a.changed}
               </p>
             )}
-            {a.brief && <p className="card-brief">{a.brief}</p>}
+            {a.brief && <Markdown className="card-brief" text={a.brief} />}
             {waiting && (
               <p className="impact-line">
                 <TargetIcon />
@@ -247,6 +276,23 @@ export function Detail(props: Props) {
             )}
             {f.blockedBy && waiting && <p className="card-stopped">Waiting on {f.blockedBy}</p>}
           </header>
+          {(waiting || underway) &&
+            jobs.map((j) => (
+              <div className="card-delivery" key={j.id}>
+                <span>
+                  {j.cancelRequestedAt
+                    ? "Stopping " + c.owner + "…"
+                    : j.status === "pending"
+                      ? "Queued for " + c.owner
+                      : (DEMO ? "Demo · " : "") + c.owner + " is working"}
+                  {j.modelPreset ? " · " + modelName(j.modelPreset) : ""}
+                </span>
+                <StopTurn b={b} job={j} />
+              </div>
+            ))}
+          {waiting && c.stoppedAt !== undefined && (
+            <p className="hint">You stopped this turn. Send a new note or an answer to continue.</p>
+          )}
           {waiting ? (
             c.snooze ? (
               <section className="card-result">
@@ -266,21 +312,35 @@ export function Detail(props: Props) {
               <section className="card-result">
                 <div className="ask-panel-kind">{r.origin ? "Your assignment" : "Your answer"}</div>
                 <p>{r.answer ? answered(r) : "No decision recorded"}</p>
+                {r.origin && <Files files={a.files} />}
                 {underway && (
                   <div className="card-owner">
                     <Avatar c={c} />
                     <span>
-                      {phase === "queued"
-                        ? "Waiting for " + c.owner + " to pick this up"
+                      {phase === "queued" || c.stoppedAt !== undefined
+                        ? routingNote(b, c.owner, c)
                         : c.owner + " picked this up " + age(r.receivedAt!, b.now)}
                     </span>
-                    <button className="card-chase" onClick={() => nudge(b, c)}>
-                      Nudge
-                    </button>
+                    {!jobs.length && (
+                      <button className="card-chase" onClick={() => nudge(b, c)}>
+                        {c.stoppedAt !== undefined ? "Resume" : "Nudge"}
+                      </button>
+                    )}
                   </div>
                 )}
-                {c.progress && underway && <p className="hint">{c.progress}</p>}
-                {c.checkAt && underway && <p className="hint">Check back {when(c.checkAt)}</p>}
+                {underway &&
+                  phase === "received" &&
+                  b.s.resume
+                    ?.slice()
+                    .reverse()
+                    .find((j) => j.cardId === c.id && j.revision === r.revision)?.status === "failed" && (
+                    <p className="validation">{routingNote(b, c.owner, c)}</p>
+                  )}
+                {r.modelPreset && <p className="hint">Model · {modelName(r.modelPreset)}</p>}
+                {c.stoppedAt === undefined && c.progress && underway && <p className="hint">{c.progress}</p>}
+                {c.stoppedAt === undefined && c.checkAt && underway && (
+                  <p className="hint">Check back {when(c.checkAt)}</p>
+                )}
                 {phase === "dropped" && (
                   <button className="btn secondary" onClick={() => b.submit({ op: "restore", ...ref(c) })}>
                     Restore card
@@ -290,7 +350,7 @@ export function Detail(props: Props) {
               {r.result && (
                 <section className="card-section">
                   <h2 className="card-section-title">Result from {c.owner}</h2>
-                  <p className="finished-text">{r.result}</p>
+                  <Markdown className="finished-text" text={r.result} />
                 </section>
               )}
             </>
@@ -366,26 +426,35 @@ export function Detail(props: Props) {
           {c.history
             .filter((x) => x.answer && !x.origin)
             .map((x) => (
-              <details className="previous" key={x.revision}>
-                <summary>
-                  Round {x.revision} · {x.ask.title}
-                </summary>
-                <p>{x.ask.question}</p>
-                {x.ask.body.type === "review" && <div className="draft">{x.ask.body.draft}</div>}
-                {x.ask.body.type === "decide" &&
-                  x.ask.body.options.map((o, i) => (
-                    <p className="hint" key={i}>
-                      {o.label} {o.note}
-                    </p>
-                  ))}
-                <p>
-                  <b>You</b> · {answered(x)}
-                </p>
-              </details>
+              <HistoryRound key={x.revision} round={x} />
             ))}
         </article>
-        <Conversation b={b} c={c} seed={props.seed} offer={offer} />
+        <Conversation b={b} c={c} seed={props.seed} offer={offer} answer={props.answer} />
       </div>
     </main>
+  );
+}
+function HistoryRound({ round: x }: { round: import("../core.ts").Round }) {
+  const [open, set] = useState(false);
+  return (
+    <details className="previous" onToggle={(e) => set(e.currentTarget.open)}>
+      <summary>
+        Round {x.revision} · {x.ask.title}
+      </summary>
+      {open && (
+        <>
+          <p>{x.ask.question}</p>
+          <RecordBody r={x} />
+          <p>
+            <b>You</b> · {answered(x)}
+          </p>
+          {x.answer?.action === "change" && x.answer.edited && (
+            <div className="draft">
+              {[x.answer.edited.subject, x.answer.edited.draft].filter(Boolean).join("\n\n")}
+            </div>
+          )}
+        </>
+      )}
+    </details>
   );
 }
